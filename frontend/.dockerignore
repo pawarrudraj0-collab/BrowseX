@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-ssr/
+.env
+.env.*
+!.env.example
+*.db
+__pycache__/
+.git/
+npm-debug.log*

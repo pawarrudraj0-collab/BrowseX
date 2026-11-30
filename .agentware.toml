@@ -1,0 +1,7 @@
+[project]
+name = "BrowseX"
+track = "Browser Agent"
+pitch = "Give it a goal. Let it navigate — an autonomous Playwright and multi-provider AI browser research agent with zero-hallucination verbatim verification and backend-enforced safety guardrails."
+repository = "https://github.com/pawarrudraj0-collab/BrowseX"
+demo_video = "https://drive.google.com/file/d/1iF0YdzH-1Ikmvke2qpd_ZKPoyeOGepWW/view?usp=sharing"
+license = "MIT"

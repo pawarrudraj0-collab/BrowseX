@@ -1,0 +1,1 @@
+"""BrowseX backend application package."""

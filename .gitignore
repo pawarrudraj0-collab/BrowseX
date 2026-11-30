@@ -1,0 +1,46 @@
+# Environments & secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python
+backend/.venv/
+.venv/
+*.db
+*.db-shm
+*.db-wal
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Frontend
+frontend/node_modules/
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+*.local
+npm-debug.log*
+
+# Generated runtime artifacts
+traces/*
+!traces/.gitkeep
+!traces/benchmark_results.json
+!traces/demo_*.json
+!traces/verified_*.json
+screenshots/*
+!screenshots/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
