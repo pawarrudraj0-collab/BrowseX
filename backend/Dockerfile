@@ -12,7 +12,7 @@ WORKDIR /app/backend
 COPY requirements.txt .
 RUN pip install --upgrade pip && \
     pip install -r requirements.txt && \
-    playwright install chromium
+    playwright install --with-deps chromium
 
 # Copy backend source code
 COPY app ./app
@@ -29,4 +29,4 @@ ENV HOST=0.0.0.0 \
     SCREENSHOT_DIR=/app/screenshots \
     TRACES_DIR=/app/traces
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

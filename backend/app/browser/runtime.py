@@ -122,6 +122,8 @@ class BrowserRuntime:
                     headless=headless,
                     args=[
                         "--disable-dev-shm-usage",
+                        "--disable-gpu",
+                        "--no-sandbox",
                         "--no-first-run",
                         "--no-default-browser-check",
                     ],

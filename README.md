@@ -84,6 +84,11 @@ docker compose up --build
 - **FastAPI Backend Gateway**: `http://localhost:8000`
 - **Persistent Volumes**: `browsex-sqlite-data` (stores `browsex.db`), host mounts for `./screenshots/` and `./traces/`.
 
+### Option C: Optional Cloud Deployment (Render / Railway / Hosted Frontend)
+
+- **Backend**: Deploy using the root [`Dockerfile`](file:///Dockerfile) (or [`backend/Dockerfile`](file:///backend/Dockerfile)), which pre-installs Playwright Chromium (`playwright install --with-deps chromium`), binds to `0.0.0.0`, and respects the platform's `$PORT`. Set `GROQ_API_KEY` / `GEMINI_API_KEY` and configure `CORS_ORIGINS` (or `ALLOWED_ORIGINS` / `FRONTEND_URL`) to your hosted frontend origin.
+- **Frontend**: Deploy `frontend/` (`npm run build` → `dist/`) to any static host (Vercel, Netlify, Cloudflare Pages) with `VITE_API_BASE_URL` pointing to your deployed backend URL.
+
 ---
 
 ## Manual Local Development Setup

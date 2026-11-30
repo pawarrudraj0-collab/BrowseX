@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    allowed_origins: str | None = None
+    frontend_url: str | None = None
 
     # Browser runtime & safety limits
     browser_headless: bool = True
@@ -67,8 +69,21 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        """Return parsed list of allowed CORS origins."""
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        """Return parsed, deduplicated list of allowed CORS origins."""
+        raw_sources = [self.cors_origins]
+        if self.allowed_origins:
+            raw_sources.append(self.allowed_origins)
+        if self.frontend_url:
+            raw_sources.append(self.frontend_url)
+        origins: list[str] = []
+        seen: set[str] = set()
+        for src in raw_sources:
+            for origin in src.split(","):
+                cleaned = origin.strip().rstrip("/")
+                if cleaned and cleaned not in seen:
+                    seen.add(cleaned)
+                    origins.append(cleaned)
+        return origins
 
     @property
     def resolved_screenshot_dir(self) -> Path:
