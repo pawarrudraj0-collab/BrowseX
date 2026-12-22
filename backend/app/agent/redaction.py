@@ -7,6 +7,7 @@ from app.core.redaction import (
     _KEY_VALUE_SECRET_PATTERN,
     _SENSITIVE_KEY_NAMES,
     _URL_SECRET_PATTERN,
+    contains_unredacted_secret,
     redact_secrets,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "_KEY_VALUE_SECRET_PATTERN",
     "_SENSITIVE_KEY_NAMES",
     "_URL_SECRET_PATTERN",
+    "contains_unredacted_secret",
     "redact_secrets",
 ]

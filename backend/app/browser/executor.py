@@ -172,7 +172,7 @@ class BrowserExecutor:
 
         click_script = """
         (args) => {
-            const { index, expectedTag, expectedText, expectedHref, expectedOccurrence } = args;
+            const { index, expectedTag, expectedText, expectedHref, expectedOccurrence, allowApprovedAuth } = args;
             const selector = [
                 "a[href]",
                 "button",
@@ -244,7 +244,8 @@ class BrowserExecutor:
             }
 
             // 5. Sensitive action verification on live DOM
-            const sensitiveRegex = /\\b(password|sign\\s*in|log\\s*in|sign\\s*up|checkout|buy\\s*now|credit\\s*card|delete\\s*account|billing|payment)\\b/i;
+            const alwaysBlockedRegex = /\\b(password|checkout|buy\\s*now|credit\\s*card|delete\\s*account|billing|payment)\\b/i;
+            const authEntryRegex = /\\b(sign\\s*in|log\\s*in|sign\\s*up)\\b/i;
             const fullTargetText = [
                 actualText,
                 target.getAttribute("aria-label") || "",
@@ -257,8 +258,11 @@ class BrowserExecutor:
             if (actualTag === "input" && (target.getAttribute("type") || "").toLowerCase() === "password") {
                 return { found: true, sensitive: true, error: "Target is a password input element" };
             }
-            if (sensitiveRegex.test(fullTargetText)) {
+            if (alwaysBlockedRegex.test(fullTargetText)) {
                 return { found: true, sensitive: true, error: `Target element contains prohibited sensitive pattern in '${fullTargetText.slice(0, 50)}'` };
+            }
+            if (authEntryRegex.test(fullTargetText) && !allowApprovedAuth) {
+                return { found: true, sensitive: true, error: `Target element requires human approval before interaction in '${fullTargetText.slice(0, 50)}'` };
             }
 
             // 6. Disabled state check
@@ -281,6 +285,7 @@ class BrowserExecutor:
                     "expectedText": request.expected_text,
                     "expectedHref": request.expected_href,
                     "expectedOccurrence": request.expected_occurrence,
+                    "allowApprovedAuth": request.allow_approved_auth,
                 },
             )
         except PlaywrightError as exc:

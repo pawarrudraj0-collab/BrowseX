@@ -101,6 +101,10 @@ class ClickRequest(BaseModel):
         default=None,
         description="Optional occurrence index among identical tag+text elements to prevent ambiguous clicks.",
     )
+    allow_approved_auth: bool = Field(
+        default=False,
+        description="Internal flag set only after a hash-bound human approval has been verified and consumed for an auth-entry click.",
+    )
 
 
 class ClickResponse(BaseModel):

@@ -93,3 +93,50 @@ def redact_secrets(val: Any) -> Any:
         return tuple(redact_secrets(item) for item in val)
 
     return val
+
+
+def contains_unredacted_secret(val: Any) -> bool:
+    """Return True if any known secret pattern or configured API key remains unredacted."""
+    if isinstance(val, str):
+        if val in ("[REDACTED]", "[REDACTED_API_KEY]", "[REDACTED_JWT]", "Bearer [REDACTED_TOKEN]"):
+            return False
+        try:
+            from app.core.config import settings
+
+            if settings.gemini_api_key and len(settings.gemini_api_key.strip()) >= 8:
+                if settings.gemini_api_key.strip() in val:
+                    return True
+            if settings.groq_api_key and len(settings.groq_api_key.strip()) >= 8:
+                if settings.groq_api_key.strip() in val:
+                    return True
+        except Exception:
+            pass
+
+        if (
+            _GEMINI_KEY_PATTERN.search(val)
+            or _AQ_KEY_PATTERN.search(val)
+            or _GROQ_KEY_PATTERN.search(val)
+            or _JWT_PATTERN.search(val)
+            or any(
+                m.group(1) != "[REDACTED_TOKEN]"
+                for m in _BEARER_PATTERN.finditer(val)
+            )
+            or any(
+                m.group(2) != "[REDACTED]"
+                for m in _URL_SECRET_PATTERN.finditer(val)
+            )
+            or any(
+                m.group(2) != "[REDACTED]"
+                for m in _KEY_VALUE_SECRET_PATTERN.finditer(val)
+            )
+        ):
+            return True
+        return False
+
+    if isinstance(val, dict):
+        return any(contains_unredacted_secret(v) for v in val.values())
+
+    if isinstance(val, (list, tuple)):
+        return any(contains_unredacted_secret(item) for item in val)
+
+    return False

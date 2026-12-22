@@ -27,7 +27,7 @@ from app.agent.exceptions import (
 from app.agent.permissions import PermissionEngine, PermissionTier, RiskLevel
 from app.agent.persistence import TaskDatabase
 from app.agent.recovery import RecoveryManager
-from app.agent.redaction import redact_secrets
+from app.agent.redaction import contains_unredacted_secret, redact_secrets
 from app.agent.schemas import (
     ActionProposal,
     AgentAction,
@@ -862,8 +862,20 @@ class AgentOrchestrator:
                                 "APPROVAL_GRANTED",
                                 {"approval_id": appr_id, "action_type": action.action_type},
                             )
-                            # Single-use consumption of approval
-                            self.db.update_approval_status(appr_id, "consumed", "Action authorized and consumed for execution")
+                            # Single-use atomic consumption of approval
+                            consumed = self.db.update_approval_status(
+                                appr_id,
+                                "consumed",
+                                "Action authorized and consumed for execution",
+                                expected_status="approved",
+                            )
+                            if consumed is None:
+                                self._record_event(
+                                    handle.task_id,
+                                    "SECURITY_ALERT",
+                                    {"reason": "Approval already consumed or concurrently modified", "approval_id": appr_id},
+                                )
+                                raise ApprovalTamperedError("Approved action could not be atomically consumed (possible replay).")
                             context.approved_operation_hash = current_appr.operation_hash
                             break
                         elif current_appr.status == "rejected":
@@ -977,6 +989,7 @@ class AgentOrchestrator:
                         expected_role=matching_elem.role if matching_elem else None,
                         expected_href=matching_elem.href if matching_elem else None,
                         expected_occurrence=occurrence_index,
+                        allow_approved_auth=bool(context.approved_operation_hash),
                     )
                     await self._await_with_cancellation(
                         handle,
@@ -1243,6 +1256,18 @@ class AgentOrchestrator:
         if task is None:
             raise TaskNotFoundError(f"Task '{task_id}' was not found.")
 
+        # Do not overwrite already-terminal tasks when kill is invoked after completion
+        if task.status in ("completed", "partial", "failed", "blocked", "cancelled") or task.current_state in (
+            "COMPLETED",
+            "PARTIAL",
+            "FAILED",
+            "BLOCKED",
+            "CANCELLED",
+        ):
+            async with self._lock:
+                self._active_tasks.pop(task_id, None)
+            return self.get_task(task_id)
+
         # Cancel any pending approvals in DB
         self.db.cancel_pending_approvals_for_task(task_id, reason=f"Task killed: {reason}")
 
@@ -1282,8 +1307,9 @@ class AgentOrchestrator:
     ) -> ApprovalRequest:
         """Approve a pending security approval request."""
         task = self.get_task(task_id)
-        if task.status in ("completed", "cancelled", "failed", "blocked") or task.current_state in (
+        if task.status in ("completed", "partial", "cancelled", "failed", "blocked") or task.current_state in (
             "COMPLETED",
+            "PARTIAL",
             "CANCELLED",
             "FAILED",
             "BLOCKED",
@@ -1339,8 +1365,9 @@ class AgentOrchestrator:
     ) -> ApprovalRequest:
         """Reject a pending security approval request."""
         task = self.get_task(task_id)
-        if task.status in ("completed", "cancelled", "failed", "blocked") or task.current_state in (
+        if task.status in ("completed", "partial", "cancelled", "failed", "blocked") or task.current_state in (
             "COMPLETED",
+            "PARTIAL",
             "CANCELLED",
             "FAILED",
             "BLOCKED",
@@ -1388,8 +1415,9 @@ class AgentOrchestrator:
     ) -> ApprovalRequest:
         """Cancel a pending security approval request."""
         task = self.get_task(task_id)
-        if task.status in ("completed", "cancelled", "failed", "blocked") or task.current_state in (
+        if task.status in ("completed", "partial", "cancelled", "failed", "blocked") or task.current_state in (
             "COMPLETED",
+            "PARTIAL",
             "CANCELLED",
             "FAILED",
             "BLOCKED",
@@ -1434,6 +1462,7 @@ class AgentOrchestrator:
         if handle is not None:
             status_map = {
                 AgentState.COMPLETED: "completed",
+                AgentState.PARTIAL: "partial",
                 AgentState.FAILED: "failed",
                 AgentState.BLOCKED: "blocked",
                 AgentState.CANCELLED: "cancelled",
@@ -1568,11 +1597,12 @@ class AgentOrchestrator:
             sources=sources,
             screenshots=list(dict.fromkeys(screenshots)),
             approvals=approvals,
-            redaction_verified=True,
+            redaction_verified=False,
             exported_at=now,
         )
 
         trace_dict = redact_secrets(trace.model_dump(mode="json"))
+        trace_dict["redaction_verified"] = not contains_unredacted_secret(trace_dict)
 
         if write_to_disk:
             trace_path = settings.resolved_traces_dir / f"{task_id}.json"
@@ -1591,11 +1621,19 @@ class AgentOrchestrator:
             active_handles = list(self._active_tasks.values())
 
         for handle in active_handles:
+            handle.kill_requested = True
             handle.cancelled = True
-            if handle.asyncio_task and not handle.asyncio_task.done():
-                handle.asyncio_task.cancel()
+            handle.cancel_event.set()
+            handle.approval_event.set()
             if handle.browser_session is not None:
                 try:
                     await self.browser_session_manager.close_session(handle.browser_session.session_id)
                 except Exception as err:
                     logger.warning("Error closing session on shutdown: %s", err)
+                finally:
+                    handle.browser_session = None
+            if handle.asyncio_task and not handle.asyncio_task.done():
+                try:
+                    await asyncio.wait_for(asyncio.shield(handle.asyncio_task), timeout=2.0)
+                except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+                    handle.asyncio_task.cancel()
