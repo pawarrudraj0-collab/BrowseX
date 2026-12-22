@@ -46,6 +46,32 @@ class ActionPolicyDecision:
 class ActionPolicy:
     """Strict gatekeeper verifying that proposed actions comply with BrowseX safety rules."""
 
+    async def async_evaluate(self, action: AgentAction, context: PolicyContext) -> ActionPolicyDecision:
+        """Async variant of evaluate() that validates NAVIGATE destinations off the event loop."""
+        if action.action_type == "NAVIGATE" and action.target and action.target.strip():
+            # Enforce budget/time checks first before DNS lookup
+            if context.executed_actions >= context.max_actions:
+                return ActionPolicyDecision(
+                    allowed=False,
+                    reason=f"Action budget exceeded: task reached limit of {context.max_actions} actions.",
+                )
+            now = datetime.now(timezone.utc)
+            elapsed = (now - context.started_at).total_seconds()
+            if elapsed > context.max_duration_seconds:
+                return ActionPolicyDecision(
+                    allowed=False,
+                    reason=f"Task duration limit exceeded: {elapsed:.1f}s > {context.max_duration_seconds}s.",
+                )
+            try:
+                await url_policy.async_validate_navigation_url(action.target)
+            except (InvalidUrlError, UnsafeDestinationError) as exc:
+                return ActionPolicyDecision(
+                    allowed=False,
+                    reason=f"Navigation destination rejected by URL policy: {exc}",
+                )
+            return ActionPolicyDecision(allowed=True)
+        return self.evaluate(action, context)
+
     def evaluate(self, action: AgentAction, context: PolicyContext) -> ActionPolicyDecision:
         """Evaluate an action against resource limits, destination safety, and interaction rules."""
         # 1. Action budget enforcement

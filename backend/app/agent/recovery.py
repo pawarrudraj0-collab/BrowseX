@@ -24,16 +24,32 @@ class RecoveryManager:
         self._action_recovery_counts[action_id] = count
         return count
 
+    def _stable_key(self, action: AgentAction, task_id: str | None = None) -> str:
+        """Build a stable retry key across loop iterations (independent of random action_id)."""
+        if task_id is None:
+            return action.action_id
+        target = (action.target or "").strip()
+        return f"{task_id}::{action.associated_research_step}::{action.action_type}::{target}"
+
+    def evict_task(self, task_id: str) -> None:
+        """Remove all tracked recovery counts for a finished task to prevent memory leaks."""
+        prefix = f"{task_id}::"
+        stale_keys = [k for k in self._action_recovery_counts if k.startswith(prefix)]
+        for k in stale_keys:
+            self._action_recovery_counts.pop(k, None)
+
     def suggest_recovery_action(
         self,
         failed_action: AgentAction,
         error_message: str,
+        task_id: str | None = None,
     ) -> AgentAction | None:
         """Propose a safe fallback or mitigation action, or None if unrecoverable."""
-        if not self.can_recover(failed_action.action_id):
+        key = self._stable_key(failed_action, task_id=task_id)
+        if not self.can_recover(key):
             return None
 
-        self.record_attempt(failed_action.action_id)
+        self.record_attempt(key)
 
         if failed_action.action_type == "NAVIGATE":
             # If navigation timed out or had a transient glitch, wait for domcontentloaded

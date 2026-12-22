@@ -661,6 +661,8 @@ class AgentOrchestrator:
 
             async with self._lock:
                 self._active_tasks.pop(task_id, None)
+            self.source_manager.evict_task(task_id)
+            self.recovery_manager.evict_task(task_id)
 
     async def _execute_step(
         self,
@@ -740,7 +742,7 @@ class AgentOrchestrator:
                 return True
 
             # Evaluate against backend PermissionEngine
-            perm_decision = self.permission_engine.evaluate(
+            perm_decision = await self.permission_engine.async_evaluate(
                 action,
                 current_observation=handle.current_observation,
             )
@@ -844,7 +846,7 @@ class AgentOrchestrator:
                                 )
                                 raise ApprovalTamperedError("Approved operation hash does not match proposed action.")
 
-                            recheck = self.permission_engine.evaluate(
+                            recheck = await self.permission_engine.async_evaluate(
                                 action,
                                 current_observation=handle.current_observation,
                                 approved_hash=current_appr.operation_hash,
@@ -898,7 +900,7 @@ class AgentOrchestrator:
                             return False
 
             # Evaluate against backend action policy (resource limits)
-            decision = self.action_policy.evaluate(action, context)
+            decision = await self.action_policy.async_evaluate(action, context)
             if not decision.allowed:
                 self._record_event(
                     handle.task_id,
@@ -1042,7 +1044,9 @@ class AgentOrchestrator:
                 self._record_event(handle.task_id, "RECOVERY_STARTED", {"action_id": action.action_id})
                 handle.progress.recovery_count += 1
 
-                recovery_act = self.recovery_manager.suggest_recovery_action(action, execution_error)
+                recovery_act = self.recovery_manager.suggest_recovery_action(
+                    action, execution_error, task_id=handle.task_id
+                )
                 if recovery_act is not None:
                     try:
                         if recovery_act.action_type == "WAIT":
@@ -1266,6 +1270,8 @@ class AgentOrchestrator:
         ):
             async with self._lock:
                 self._active_tasks.pop(task_id, None)
+            self.source_manager.evict_task(task_id)
+            self.recovery_manager.evict_task(task_id)
             return self.get_task(task_id)
 
         # Cancel any pending approvals in DB

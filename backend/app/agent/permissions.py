@@ -164,6 +164,72 @@ class PermissionEngine:
             operation_hash=op_hash,
         )
 
+    async def async_evaluate(
+        self,
+        action: AgentAction,
+        current_observation: PageObservation | None = None,
+        approved_hash: str | None = None,
+    ) -> PermissionDecision:
+        """Async variant of evaluate() that runs URL DNS validation off the event loop."""
+        op_hash = compute_operation_hash(
+            action_type=action.action_type,
+            target=action.target,
+            parameters=action.parameters,
+        )
+        if action.action_type == "NAVIGATE":
+            return await self._async_evaluate_navigate(action, op_hash)
+        return self.evaluate(
+            action,
+            current_observation=current_observation,
+            approved_hash=approved_hash,
+        )
+
+    async def _async_evaluate_navigate(self, action: AgentAction, op_hash: str) -> PermissionDecision:
+        url = (action.target or "").strip()
+        if not url:
+            return PermissionDecision(
+                tier=PermissionTier.BLOCKED,
+                reason="NAVIGATE action must include a target URL.",
+                risk_level=RiskLevel.HIGH,
+                operation_hash=op_hash,
+            )
+
+        parsed = urlsplit(url)
+        scheme = parsed.scheme.lower()
+        if scheme in ("javascript", "data", "file", "vbscript", "about"):
+            if scheme == "about" and url == "about:blank":
+                return PermissionDecision(
+                    tier=PermissionTier.ALLOWED,
+                    reason="about:blank navigation permitted.",
+                    risk_level=RiskLevel.LOW,
+                    operation_hash=op_hash,
+                )
+            return PermissionDecision(
+                tier=PermissionTier.BLOCKED,
+                reason=f"Navigation with scheme '{scheme}' is strictly blocked.",
+                risk_level=RiskLevel.CRITICAL,
+                operation_hash=op_hash,
+            )
+
+        try:
+            await url_policy.async_validate_navigation_url(url)
+        except (InvalidUrlError, UnsafeDestinationError) as exc:
+            return PermissionDecision(
+                tier=PermissionTier.BLOCKED,
+                reason=f"Navigation destination rejected by URL policy: {exc}",
+                risk_level=RiskLevel.CRITICAL,
+                operation_hash=op_hash,
+            )
+
+        target_domain = parsed.hostname
+        return PermissionDecision(
+            tier=PermissionTier.ALLOWED,
+            reason=f"Navigation to public destination '{target_domain}' is permitted.",
+            risk_level=RiskLevel.LOW,
+            operation_hash=op_hash,
+            target_domain=target_domain,
+        )
+
     def _evaluate_navigate(self, action: AgentAction, op_hash: str) -> PermissionDecision:
         url = (action.target or "").strip()
         if not url:

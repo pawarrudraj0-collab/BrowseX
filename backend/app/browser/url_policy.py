@@ -1,6 +1,9 @@
 import asyncio
 import ipaddress
 import socket
+import threading
+import time
+from collections import OrderedDict
 from urllib.parse import urlsplit
 
 from app.browser.exceptions import InvalidUrlError, UnsafeDestinationError
@@ -15,6 +18,72 @@ BLOCKED_HOSTNAMES = frozenset(
     }
 )
 BLOCKED_HOSTNAME_SUFFIXES = (".localhost", ".local", ".internal")
+
+_DNS_CACHE_MAX_SIZE = 512
+_DNS_CACHE_TTL_SECONDS = 60.0
+_dns_cache: OrderedDict[tuple[str, int], tuple[float, tuple[str, ...]]] = OrderedDict()
+_dns_cache_lock = threading.Lock()
+
+
+def clear_dns_cache() -> None:
+    """Clear the bounded in-memory DNS resolution cache (useful for tests)."""
+    with _dns_cache_lock:
+        _dns_cache.clear()
+
+
+def _resolve_and_check_host(hostname: str, port: int) -> None:
+    """Resolve hostname via DNS (with bounded TTL cache) and reject any restricted IP."""
+    cache_key = (hostname, port)
+    now = time.monotonic()
+    cached_ips: tuple[str, ...] | None = None
+
+    with _dns_cache_lock:
+        entry = _dns_cache.get(cache_key)
+        if entry is not None:
+            expires_at, ips = entry
+            if now < expires_at:
+                _dns_cache.move_to_end(cache_key)
+                cached_ips = ips
+            else:
+                _dns_cache.pop(cache_key, None)
+
+    if cached_ips is None:
+        try:
+            addr_info = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+        except socket.gaierror as exc:
+            raise UnsafeDestinationError(
+                f"Unable to resolve destination host '{hostname}'."
+            ) from exc
+
+        if not addr_info:
+            raise UnsafeDestinationError(f"No addresses resolved for host '{hostname}'.")
+
+        resolved: list[str] = []
+        for entry in addr_info:
+            raw_ip = entry[4][0]
+            # Strip IPv6 zone identifier if present (e.g., fe80::1%eth0).
+            clean_ip = raw_ip.split("%", 1)[0]
+            ip_obj = ipaddress.ip_address(clean_ip)
+            if _is_disallowed_ip(ip_obj):
+                raise UnsafeDestinationError(
+                    f"Destination host '{hostname}' resolved to restricted IP '{ip_obj}'."
+                )
+            if clean_ip not in resolved:
+                resolved.append(clean_ip)
+
+        with _dns_cache_lock:
+            _dns_cache[cache_key] = (now + _DNS_CACHE_TTL_SECONDS, tuple(resolved))
+            _dns_cache.move_to_end(cache_key)
+            while len(_dns_cache) > _DNS_CACHE_MAX_SIZE:
+                _dns_cache.popitem(last=False)
+        return
+
+    for clean_ip in cached_ips:
+        ip_obj = ipaddress.ip_address(clean_ip)
+        if _is_disallowed_ip(ip_obj):
+            raise UnsafeDestinationError(
+                f"Destination host '{hostname}' resolved to restricted IP '{ip_obj}'."
+            )
 
 
 def _is_disallowed_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -76,26 +145,8 @@ def validate_navigation_url(url: str) -> str:
             )
         return candidate
 
-    # Resolve hostname via system DNS and verify every returned address.
-    try:
-        addr_info = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
-    except socket.gaierror as exc:
-        raise UnsafeDestinationError(
-            f"Unable to resolve destination host '{hostname}'."
-        ) from exc
-
-    if not addr_info:
-        raise UnsafeDestinationError(f"No addresses resolved for host '{hostname}'.")
-
-    for entry in addr_info:
-        raw_ip = entry[4][0]
-        # Strip IPv6 zone identifier if present (e.g., fe80::1%eth0).
-        clean_ip = raw_ip.split("%", 1)[0]
-        ip_obj = ipaddress.ip_address(clean_ip)
-        if _is_disallowed_ip(ip_obj):
-            raise UnsafeDestinationError(
-                f"Destination host '{hostname}' resolved to restricted IP '{ip_obj}'."
-            )
+    # Resolve hostname via system DNS (bounded TTL cache) and verify every returned address.
+    _resolve_and_check_host(hostname, port)
 
     return candidate
 

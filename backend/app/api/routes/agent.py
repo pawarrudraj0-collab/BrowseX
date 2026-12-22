@@ -344,6 +344,6 @@ async def get_agent_task_trace(
     """Retrieve full audit trace including decisions, policy outcomes, observations, and evidence."""
     orchestrator = _get_orchestrator(request)
     try:
-        return orchestrator.export_task_trace(task_id, write_to_disk=True)
+        return orchestrator.export_task_trace(task_id, write_to_disk=False)
     except AgentOrchestrationError as exc:
         _raise_http_error(exc)

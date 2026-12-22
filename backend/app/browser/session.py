@@ -110,7 +110,7 @@ class BrowserSessionManager:
 
         await route.continue_()
 
-    def _inspect_redirect_response(
+    async def _inspect_redirect_response(
         self, session: BrowserSession, response: PlaywrightResponse
     ) -> None:
         """Inspect HTTP 3xx redirect Location headers against the URL policy."""
@@ -121,7 +121,7 @@ class BrowserSessionManager:
             return
         target_url = urljoin(response.url, location)
         try:
-            url_policy.validate_navigation_url(target_url)
+            await url_policy.async_validate_navigation_url(target_url)
         except (InvalidUrlError, UnsafeDestinationError) as exc:
             logger.warning("Blocked unsafe redirect target %s: %s", target_url, exc)
             session.last_blocked_reason = str(exc)

@@ -154,3 +154,10 @@ class SourceManager:
         key = (source.task_id, source.canonical_url)
         self._sources_by_canonical[key] = source
         self._sources_by_id[(source.task_id, source.source_id)] = source
+
+    def evict_task(self, task_id: str) -> None:
+        """Evict all cached sources for a completed/terminated task to avoid unbounded growth."""
+        for key in [k for k in self._sources_by_canonical if k[0] == task_id]:
+            self._sources_by_canonical.pop(key, None)
+        for key in [k for k in self._sources_by_id if k[0] == task_id]:
+            self._sources_by_id.pop(key, None)
