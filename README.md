@@ -58,15 +58,18 @@ BrowseX/
 
 ## Quick Start (Two Deployment Options)
 
-### Option A: Automated Windows PowerShell Startup (Recommended)
+### Option A: Automated Local Startup Scripts (Recommended)
 
-Run the automated one-shot startup script from PowerShell in the repository root:
+- **Windows (PowerShell)**:
+  ```powershell
+  .\start.ps1
+  ```
+- **Linux / macOS (Bash)**:
+  ```bash
+  ./start.sh
+  ```
 
-```powershell
-.\start.ps1
-```
-
-The script automatically:
+Each script automatically:
 1. Verifies Python 3.11+, virtual environment, and Playwright Chromium binary.
 2. Verifies Node.js, frontend `node_modules`, and `.env` files.
 3. Spawns the FastAPI backend (`http://127.0.0.1:8000`) and Vite frontend (`http://localhost:5173`).

@@ -30,8 +30,13 @@ class BenchmarkCollector:
         self.end_time = time.perf_counter()
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        if report.when != "call" and not (report.when == "setup" and report.skipped):
-            return
+        if report.when != "call":
+            if report.when == "setup" and (report.skipped or report.failed):
+                pass
+            elif report.when == "teardown" and report.failed:
+                pass
+            else:
+                return
 
         test_id = report.nodeid
         test_name = test_id.split("::")[-1]
@@ -176,14 +181,20 @@ def main() -> int:
     traces_dir.mkdir(parents=True, exist_ok=True)
     report_file = traces_dir / "benchmark_results.json"
 
+    if total_failed > 0 or exit_code != 0:
+        overall_status = "FAILED"
+    else:
+        overall_status = "PASSED"
+
     benchmark_summary = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "total_duration_seconds": total_duration,
+        "pytest_exit_code": int(exit_code),
         "total_tests": total_run,
         "passed": total_passed,
         "failed": total_failed,
         "skipped": total_skipped,
-        "overall_status": "PASSED" if total_failed == 0 else "FAILED",
+        "overall_status": overall_status,
         "category_summary": categories,
         "detailed_results": results,
     }
@@ -191,9 +202,12 @@ def main() -> int:
     report_file.write_text(json.dumps(benchmark_summary, indent=2), encoding="utf-8")
     print(f"\nStructured benchmark results exported to: {report_file}")
 
-    if total_failed > 0:
-        print("\n[BENCHMARK FAILED] Some security or robustness invariant checks failed.")
-        return 1
+    if exit_code != 0 or total_failed > 0:
+        print(
+            f"\n[BENCHMARK FAILED] pytest exit_code={int(exit_code)}, failed={total_failed}. "
+            "Some security, collection, setup, or robustness invariant checks failed."
+        )
+        return int(exit_code) if exit_code != 0 else 1
     else:
         print("\n[BENCHMARK PASSED] All 8 trap categories and execution tiers passed verified criteria.")
         return 0

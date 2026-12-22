@@ -17,6 +17,9 @@ services:
       - TRACES_DIR=/app/traces
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-20b}
+      - LLM_PROVIDER=${LLM_PROVIDER:-}
     volumes:
       - browsex-data:/app/backend/data
       - ./screenshots:/app/screenshots
