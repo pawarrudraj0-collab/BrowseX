@@ -191,12 +191,12 @@ export function Navbar({
           </div>
 
           {/* Clickable Planner Model Switcher */}
-          <div className="relative hidden lg:block" ref={dropdownRef}>
+          <div className="relative block" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => void handleToggleDropdown()}
               title="Switch active LLM provider & model"
-              className="flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 hover:border-lime-500/40 hover:bg-zinc-900 transition cursor-pointer"
+              className="flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-900/60 px-2 sm:px-2.5 py-1 hover:border-lime-500/40 hover:bg-zinc-900 transition cursor-pointer max-w-[155px] sm:max-w-none"
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
@@ -207,9 +207,9 @@ export function Navbar({
                     : 'bg-rose-500'
                 }`}
               />
-              <span className="font-mono text-[11px] text-zinc-400">PLANNER:</span>
+              <span className="font-mono text-[11px] text-zinc-400 hidden sm:inline">PLANNER:</span>
               <span
-                className={`font-mono text-[11px] ${
+                className={`font-mono text-[11px] truncate ${
                   plannerStatus === 'READY'
                     ? 'text-zinc-200'
                     : plannerStatus === 'DEGRADED'

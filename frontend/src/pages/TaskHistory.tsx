@@ -42,7 +42,7 @@ export function TaskHistory({ onSelectMission, onSelectReport }: TaskHistoryProp
       await killTask(taskId);
       void fetchTasks();
     } catch (err) {
-      alert(`Kill failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      setError(`Kill failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
     }
   };
 
@@ -111,6 +111,7 @@ export function TaskHistory({ onSelectMission, onSelectReport }: TaskHistoryProp
             <option value="all">All Statuses ({tasks.length})</option>
             <option value="active">Active Only</option>
             <option value="completed">Completed Only</option>
+            <option value="partial">Partial Only</option>
             <option value="failed">Failed Only</option>
             <option value="blocked">Blocked Only</option>
             <option value="cancelled">Cancelled Only</option>

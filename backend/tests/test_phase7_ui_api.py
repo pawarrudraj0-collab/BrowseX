@@ -44,43 +44,58 @@ def test_approvals_global_and_task_endpoints(client: TestClient):
 
 def test_task_creation_and_lifecycle_flow(client: TestClient):
     """Verify task submission, listing, events, and kill controls."""
-    payload = {
-        "objective": "Find three Python web development frameworks. Compare their asynchronous support, speed, and ecosystem.",
-        "preferred_source_count": 3
-    }
-    create_res = client.post("/api/agent/tasks", json=payload)
-    assert create_res.status_code == 201
-    task = create_res.json()
-    task_id = task["task_id"]
-    assert task["objective"] == payload["objective"]
-    assert task["status"] == "active"
+    import asyncio
+    from unittest.mock import AsyncMock
 
-    # Get single task
-    get_res = client.get(f"/api/agent/tasks/{task_id}")
-    assert get_res.status_code == 200
-    assert get_res.json()["task_id"] == task_id
+    # Keep test hermetic: block planner so task remains active until kill switch runs
+    planner = client.app.state.agent_orchestrator.planner_service  # type: ignore[attr-defined]
+    original_generate = planner.generate_plan
 
-    # List tasks
-    list_res = client.get("/api/agent/tasks?limit=10")
-    assert list_res.status_code == 200
-    task_list = list_res.json()
-    assert any(t["task_id"] == task_id for t in task_list["tasks"])
+    async def _slow_plan(*args, **kwargs):
+        await asyncio.sleep(5.0)
+        raise AssertionError("Should be killed before completing")
 
-    # Get task events
-    events_res = client.get(f"/api/agent/tasks/{task_id}/events")
-    assert events_res.status_code == 200
-    events_data = events_res.json()
-    assert "events" in events_data
-    assert len(events_data["events"]) >= 1
+    planner.generate_plan = AsyncMock(side_effect=_slow_plan)
+    try:
+        payload = {
+            "objective": "Find three Python web development frameworks. Compare their asynchronous support, speed, and ecosystem.",
+            "preferred_source_count": 3
+        }
+        create_res = client.post("/api/agent/tasks", json=payload)
+        assert create_res.status_code == 201
+        task = create_res.json()
+        task_id = task["task_id"]
+        assert task["objective"] == payload["objective"]
+        assert task["status"] == "active"
 
-    # Kill task via kill switch
-    kill_res = client.post(f"/api/agent/tasks/{task_id}/kill")
-    assert kill_res.status_code == 200
-    killed_task = kill_res.json()
-    assert killed_task["status"] == "cancelled"
-    assert killed_task["current_state"] == "CANCELLED"
+        # Get single task
+        get_res = client.get(f"/api/agent/tasks/{task_id}")
+        assert get_res.status_code == 200
+        assert get_res.json()["task_id"] == task_id
 
-    # Verify report endpoint handles cancelled/early task cleanly
-    rep_res = client.get(f"/api/agent/tasks/{task_id}/report")
-    assert rep_res.status_code == 200
-    assert rep_res.json()["task_id"] == task_id
+        # List tasks
+        list_res = client.get("/api/agent/tasks?limit=10")
+        assert list_res.status_code == 200
+        task_list = list_res.json()
+        assert any(t["task_id"] == task_id for t in task_list["tasks"])
+
+        # Get task events
+        events_res = client.get(f"/api/agent/tasks/{task_id}/events")
+        assert events_res.status_code == 200
+        events_data = events_res.json()
+        assert "events" in events_data
+        assert len(events_data["events"]) >= 1
+
+        # Kill task via kill switch
+        kill_res = client.post(f"/api/agent/tasks/{task_id}/kill")
+        assert kill_res.status_code == 200
+        killed_task = kill_res.json()
+        assert killed_task["status"] == "cancelled"
+        assert killed_task["current_state"] == "CANCELLED"
+
+        # Verify report endpoint handles cancelled/early task cleanly
+        rep_res = client.get(f"/api/agent/tasks/{task_id}/report")
+        assert rep_res.status_code == 200
+        assert rep_res.json()["task_id"] == task_id
+    finally:
+        planner.generate_plan = original_generate

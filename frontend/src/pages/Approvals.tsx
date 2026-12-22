@@ -8,7 +8,7 @@ export function Approvals() {
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'pending' | 'all' | 'approved' | 'rejected' | 'cancelled'>('pending');
+  const [statusFilter, setStatusFilter] = useState<'pending' | 'all' | 'approved' | 'rejected' | 'expired' | 'consumed' | 'cancelled'>('pending');
 
   const fetchApprovals = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
@@ -27,7 +27,16 @@ export function Approvals() {
   useEffect(() => {
     const controller = new AbortController();
     void fetchApprovals(controller.signal);
-    return () => controller.abort();
+
+    const interval = setInterval(() => {
+      if (document.hidden) return;
+      void fetchApprovals();
+    }, 4000);
+
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
   }, [fetchApprovals]);
 
   const handleApprove = async (taskId: string, approvalId: string, reason?: string) => {
@@ -90,8 +99,8 @@ export function Approvals() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 text-xs font-mono">
-        {(['pending', 'all', 'approved', 'rejected', 'cancelled'] as const).map((s) => (
+      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-2 text-xs font-mono">
+        {(['pending', 'all', 'approved', 'rejected', 'expired', 'consumed', 'cancelled'] as const).map((s) => (
           <button
             key={s}
             type="button"

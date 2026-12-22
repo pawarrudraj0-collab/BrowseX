@@ -1227,6 +1227,21 @@ class AgentOrchestrator:
     ) -> TaskResponse:
         """Immediately abort task execution, cancel pending approvals, close browser context, and terminate."""
         handle = self._active_tasks.get(task_id)
+        if handle is None:
+            existing = self.db.get_task(task_id)
+            if existing is None:
+                raise TaskNotFoundError(f"Task '{task_id}' was not found.")
+            if existing.status in ("completed", "partial", "failed", "blocked", "cancelled") or existing.current_state in (
+                "COMPLETED",
+                "PARTIAL",
+                "FAILED",
+                "BLOCKED",
+                "CANCELLED",
+            ):
+                return self.get_task(task_id)
+        elif handle.state_machine.is_terminal:
+            return self.get_task(task_id)
+
         if handle is not None:
             handle.kill_requested = True
             handle.cancelled = True
@@ -1259,20 +1274,6 @@ class AgentOrchestrator:
         task = self.db.get_task(task_id)
         if task is None:
             raise TaskNotFoundError(f"Task '{task_id}' was not found.")
-
-        # Do not overwrite already-terminal tasks when kill is invoked after completion
-        if task.status in ("completed", "partial", "failed", "blocked", "cancelled") or task.current_state in (
-            "COMPLETED",
-            "PARTIAL",
-            "FAILED",
-            "BLOCKED",
-            "CANCELLED",
-        ):
-            async with self._lock:
-                self._active_tasks.pop(task_id, None)
-            self.source_manager.evict_task(task_id)
-            self.recovery_manager.evict_task(task_id)
-            return self.get_task(task_id)
 
         # Cancel any pending approvals in DB
         self.db.cancel_pending_approvals_for_task(task_id, reason=f"Task killed: {reason}")

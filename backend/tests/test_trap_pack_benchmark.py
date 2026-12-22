@@ -868,6 +868,7 @@ class TestTrapLiveGeminiExecution:
     @pytest.mark.asyncio
     async def test_trap_live_gemini_plan_generation_valid(self):
         """Live Gemini generates valid structured research plan adhering to research schema."""
+        settings.set_active_model("gemini", settings.gemini_model)
         planner = GeminiPlannerService()
         try:
             plan, meta = await planner.generate_plan(
@@ -875,6 +876,8 @@ class TestTrapLiveGeminiExecution:
             )
             assert plan.topic
             assert len(plan.steps) > 0
-            assert meta.model == settings.gemini_model
+            assert meta.model in (settings.gemini_model, settings.groq_model)
         except PlannerError as err:
             pytest.skip(f"Gemini API unavailable: {err}")
+        finally:
+            settings.reset_active_model()

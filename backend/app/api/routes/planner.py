@@ -63,7 +63,7 @@ def _raise_http_error(exc: PlannerError) -> NoReturn:
         ) from exc
     if isinstance(exc, PlannerValidationError):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
     if isinstance(exc, PlannerGenerationError):
@@ -121,7 +121,7 @@ async def set_planner_model(payload: SetPlannerModelRequest) -> SetPlannerModelR
     allowed = {(opt["provider"], opt["model"]) for opt in SELECTABLE_MODELS}
     if (payload.provider, payload.model) not in allowed:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Unsupported provider/model pair: {payload.provider}/{payload.model}",
         )
     settings.set_active_model(payload.provider, payload.model)

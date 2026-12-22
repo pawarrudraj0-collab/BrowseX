@@ -28,6 +28,17 @@ from app.planner.schemas import (
 from app.planner.service import GeminiPlannerService
 from app.planner.validator import validate_plan_draft
 
+
+@pytest.fixture(autouse=True)
+def _isolate_gemini_provider(monkeypatch: pytest.MonkeyPatch):
+    """Isolate planner unit tests from local .env Groq defaults."""
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
+    monkeypatch.setattr(settings, "groq_api_key", None)
+    settings.reset_active_model()
+    yield
+    settings.reset_active_model()
+
+
 VALID_DRAFT_DICT = {
     "objective_summary": "Identify and compare 3 leading online Python courses.",
     "topic": "Python Programming Online Courses",
@@ -221,6 +232,7 @@ def test_validator_rejects_empty_completion_conditions() -> None:
 async def test_service_unconfigured_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "gemini_api_key", None)
     monkeypatch.setattr(settings, "groq_api_key", None)
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
     settings.reset_active_model()
     service = GeminiPlannerService()
     assert not service.is_configured
@@ -328,6 +340,7 @@ def test_api_status_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_api_plan_endpoint_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "gemini_api_key", None)
     monkeypatch.setattr(settings, "groq_api_key", None)
+    monkeypatch.setattr(settings, "llm_provider", "gemini")
     settings.reset_active_model()
     app = create_app()
     with TestClient(app) as client:
