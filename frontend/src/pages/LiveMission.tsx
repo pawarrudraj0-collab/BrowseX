@@ -105,6 +105,13 @@ export function LiveMission({
     const controller = new AbortController();
 
     const poll = async () => {
+      if (document.hidden) {
+        pollingTimerRef.current = setTimeout(() => {
+          void poll();
+        }, 1000);
+        return;
+      }
+
       const currentTask = await loadTaskData(taskId, controller.signal);
       setIsLoading(false);
 

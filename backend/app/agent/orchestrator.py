@@ -51,6 +51,11 @@ from app.browser.schemas import (
 )
 from app.browser.session import BrowserSession, BrowserSessionManager
 from app.core.config import settings
+from app.core.telemetry import (
+    TaskCostLedger,
+    measure_phase,
+    task_execution_context,
+)
 from app.planner.schemas import PlanGenerationRequest, ResearchPlan, ResearchStep
 from app.planner.service import GeminiPlannerService
 from app.research.extractor import ResearchExtractor
@@ -96,6 +101,12 @@ class ActiveTaskHandle:
         self.pending_approval: ApprovalRequest | None = None
         self.approval_event: asyncio.Event = asyncio.Event()
         self.cancel_event: asyncio.Event = asyncio.Event()
+        self.llm_provider: str | None = None
+        self.llm_model: str | None = None
+        self.cost_ledger: TaskCostLedger = TaskCostLedger(
+            task_id=task_id,
+            max_cost_usd=settings.agent_max_task_cost_usd,
+        )
 
 
 class AgentOrchestrator:
@@ -129,6 +140,7 @@ class AgentOrchestrator:
         self.verifier = ResearchVerifier()
         self.report_generator = ResearchReportGenerator()
         self._active_tasks: dict[str, ActiveTaskHandle] = {}
+        self._telemetry_history: dict[str, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self.reconcile_interrupted_tasks()
 
@@ -201,6 +213,8 @@ class AgentOrchestrator:
             now_iso = datetime.now(timezone.utc).isoformat()
             state_machine = AgentStateMachine(initial_state=AgentState.IDLE)
             handle = ActiveTaskHandle(task_id, request.objective, state_machine)
+            handle.llm_provider = request.provider
+            handle.llm_model = request.model
 
             self.db.create_task(
                 task_id=task_id,
@@ -365,6 +379,20 @@ class AgentOrchestrator:
         request: CreateTaskRequest,
     ) -> None:
         """Main autonomous execution loop running in the background."""
+        with task_execution_context(
+            task_id=handle.task_id,
+            provider=request.provider,
+            model=request.model,
+            ledger=handle.cost_ledger,
+        ):
+            await self._run_task_pipeline_inner(handle, request)
+
+    async def _run_task_pipeline_inner(
+        self,
+        handle: ActiveTaskHandle,
+        request: CreateTaskRequest,
+    ) -> None:
+        """Inner pipeline executed inside the per-task telemetry & LLM context."""
         task_id = handle.task_id
         try:
             # 1. Validation phase
@@ -375,13 +403,14 @@ class AgentOrchestrator:
                 raise TaskCancelledError("Task cancelled during validation")
 
             # 2. Planning phase
-            self._update_task_state(handle, AgentState.PLANNING, "Generating plan with Gemini")
+            self._update_task_state(handle, AgentState.PLANNING, "Generating research plan")
             plan_req = PlanGenerationRequest(
                 objective=request.objective,
                 preferred_source_count=request.preferred_source_count,
                 comparison_criteria=request.comparison_criteria,
             )
-            plan, metadata = await self.planner_service.generate_plan(plan_req)
+            with measure_phase("planning"):
+                plan, metadata = await self.planner_service.generate_plan(plan_req)
             if isinstance(getattr(metadata, "model", None), str) and metadata.model.startswith("groq:"):
                 self._record_event(
                     task_id,
@@ -658,6 +687,11 @@ class AgentOrchestrator:
                 self.export_task_trace(task_id, write_to_disk=True)
             except Exception as trace_err:
                 logger.warning("Error auto-exporting trace for task %s: %s", task_id, trace_err)
+
+            self._telemetry_history[task_id] = handle.cost_ledger.to_dict()
+            if len(self._telemetry_history) > 200:
+                oldest_key = next(iter(self._telemetry_history))
+                self._telemetry_history.pop(oldest_key, None)
 
             async with self._lock:
                 self._active_tasks.pop(task_id, None)
@@ -1083,12 +1117,18 @@ class AgentOrchestrator:
                     and obs.url != "about:blank"
                 ):
                     try:
-                        shot_res = await self.browser_executor.capture_screenshot(
-                            session, ScreenshotRequest(full_page=False)
+                        shot_res = await self._await_with_cancellation(
+                            handle,
+                            self.browser_executor.capture_screenshot(
+                                session, ScreenshotRequest(full_page=False)
+                            ),
+                            "AUTO_SCREENSHOT",
                         )
                         shot_filename = getattr(shot_res, "filename", None)
                         if isinstance(shot_filename, str) and shot_filename:
                             last_screenshot_url = f"/api/screenshots/{shot_filename}"
+                    except (TaskKilledError, TaskCancelledError):
+                        raise
                     except Exception as shot_err:
                         logger.debug("Best-effort auto-screenshot skipped for task %s: %s", handle.task_id, shot_err)
 
@@ -1461,6 +1501,21 @@ class AgentOrchestrator:
             handle.approval_event.set()
 
         return updated
+
+    def get_task_telemetry(self, task_id: str) -> dict[str, Any]:
+        """Return token usage, estimated cost, and phase latencies for a task."""
+        handle = self._active_tasks.get(task_id)
+        if handle is not None:
+            return handle.cost_ledger.to_dict()
+        cached = self._telemetry_history.get(task_id)
+        if cached is not None:
+            return cached
+        # Ensure task exists before returning empty ledger
+        self.get_task(task_id)
+        return TaskCostLedger(
+            task_id=task_id,
+            max_cost_usd=settings.agent_max_task_cost_usd,
+        ).to_dict()
 
     def get_task(self, task_id: str) -> TaskResponse:
         """Retrieve the current status and metrics of a task."""

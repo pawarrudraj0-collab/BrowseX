@@ -7,7 +7,9 @@ from typing import Any
 
 from app.browser.schemas import PageObservation
 from app.core.config import settings
+import asyncio
 from app.core.groq_client import call_groq_json, is_gemini_fallback_trigger
+from app.core.telemetry import record_gemini_response_usage
 from app.planner.schemas import ResearchPlan
 from app.research.schemas import (
     EvidenceSnippet,
@@ -352,11 +354,15 @@ class ResearchExtractor:
             )
 
             gemini_model = settings.active_model if settings.active_provider == "gemini" else settings.gemini_model
-            response = await client.aio.models.generate_content(
-                model=gemini_model,
-                contents=prompt,
-                config=config,
+            response = await asyncio.wait_for(
+                client.aio.models.generate_content(
+                    model=gemini_model,
+                    contents=prompt,
+                    config=config,
+                ),
+                timeout=settings.gemini_timeout_seconds,
             )
+            record_gemini_response_usage(response, gemini_model)
 
             raw_text = getattr(response, "text", "")
             draft = ExtractionDraft.model_validate_json(raw_text)

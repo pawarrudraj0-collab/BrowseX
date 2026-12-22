@@ -60,6 +60,13 @@ class Settings(BaseSettings):
     agent_max_recovery_attempts: int = 2
     agent_max_task_duration_seconds: int = 600
     agent_max_parallel_tasks: int = 5
+    agent_max_task_cost_usd: float = 0.50
+
+    # Production API security, rate limits, and logging
+    browsex_api_key: str | None = None
+    browsex_auth_disabled: bool = True
+    rate_limit_per_minute: int = 120
+    log_format: str = "text"
 
     model_config = SettingsConfigDict(
         env_file=(str(BACKEND_ROOT / ".env"), ".env"),
@@ -70,7 +77,14 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         """Return parsed, deduplicated list of allowed CORS origins."""
-        raw_sources = [self.cors_origins]
+        if self.environment.lower() == "production" and not (
+            self.allowed_origins or self.frontend_url
+        ):
+            raw_sources = [
+                o for o in self.cors_origins.split(",") if "localhost" not in o and "127.0.0.1" not in o
+            ]
+        else:
+            raw_sources = [self.cors_origins]
         if self.allowed_origins:
             raw_sources.append(self.allowed_origins)
         if self.frontend_url:
@@ -80,7 +94,7 @@ class Settings(BaseSettings):
         for src in raw_sources:
             for origin in src.split(","):
                 cleaned = origin.strip().rstrip("/")
-                if cleaned and cleaned not in seen:
+                if cleaned and cleaned != "*" and cleaned not in seen:
                     seen.add(cleaned)
                     origins.append(cleaned)
         return origins
@@ -129,7 +143,12 @@ class Settings(BaseSettings):
 
     @property
     def active_provider(self) -> Literal["groq", "gemini"]:
-        """Return the currently active LLM provider ('groq' or 'gemini')."""
+        """Return the currently active LLM provider (per-task override first, then global)."""
+        from app.core.telemetry import get_task_llm_override
+
+        task_provider, _ = get_task_llm_override()
+        if task_provider is not None:
+            return task_provider
         if self._runtime_provider is not None:
             return self._runtime_provider
         if self.llm_provider is not None:
@@ -138,7 +157,14 @@ class Settings(BaseSettings):
 
     @property
     def active_model(self) -> str:
-        """Return the currently active model name for the active provider."""
+        """Return the currently active model name (per-task override first, then global)."""
+        from app.core.telemetry import get_task_llm_override
+
+        task_provider, task_model = get_task_llm_override()
+        if task_model is not None:
+            return task_model
+        if task_provider is not None:
+            return self.groq_model if task_provider == "groq" else self.gemini_model
         if self._runtime_model is not None:
             return self._runtime_model
         return self.groq_model if self.active_provider == "groq" else self.gemini_model

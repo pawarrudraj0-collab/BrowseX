@@ -12,6 +12,8 @@ from app.browser.executor import BrowserExecutor
 from app.browser.runtime import BrowserRuntime
 from app.browser.session import BrowserSessionManager
 from app.core.config import settings
+from app.core.security import SecurityAndTelemetryMiddleware
+from app.core.telemetry import configure_structured_logging
 from app.planner.service import GeminiPlannerService
 
 
@@ -58,6 +60,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    configure_structured_logging(settings.log_format)
     application = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
@@ -67,6 +70,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    application.add_middleware(SecurityAndTelemetryMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,

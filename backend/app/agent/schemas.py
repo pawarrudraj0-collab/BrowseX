@@ -147,6 +147,15 @@ class CreateTaskRequest(BaseModel):
         max_length=10,
         description="Optional list of comparison criteria.",
     )
+    provider: Literal["groq", "gemini"] | None = Field(
+        default=None,
+        description="Optional per-task LLM provider override (does not mutate global defaults).",
+    )
+    model: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Optional per-task LLM model override (does not mutate global defaults).",
+    )
 
 
 class TaskResponse(BaseModel):

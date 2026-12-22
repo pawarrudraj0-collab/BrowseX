@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.core.config import settings
 from app.core.redaction import redact_secrets
+from app.core.telemetry import record_llm_usage
 
 logger = logging.getLogger(__name__)
 
@@ -76,8 +77,9 @@ async def call_groq_json(
         "Content-Type": "application/json",
     }
 
-    candidate_models = [settings.groq_model]
-    if settings.groq_model != "llama-3.3-70b-versatile":
+    active_groq_model = settings.active_model if settings.active_provider == "groq" else settings.groq_model
+    candidate_models = [active_groq_model]
+    if active_groq_model != "llama-3.3-70b-versatile":
         candidate_models.append("llama-3.3-70b-versatile")
 
     last_err: Exception | None = None
@@ -106,6 +108,15 @@ async def call_groq_json(
                     continue
                 resp.raise_for_status()
                 data = resp.json()
+                usage = data.get("usage") or {}
+                if usage:
+                    record_llm_usage(
+                        provider="groq",
+                        model=model_name,
+                        prompt_tokens=int(usage.get("prompt_tokens") or 0),
+                        completion_tokens=int(usage.get("completion_tokens") or 0),
+                        total_tokens=int(usage.get("total_tokens") or 0),
+                    )
                 raw_content = data["choices"][0]["message"]["content"]
                 validated = schema_cls.model_validate_json(raw_content)
                 return validated, model_name

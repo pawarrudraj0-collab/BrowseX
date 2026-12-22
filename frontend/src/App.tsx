@@ -4,6 +4,7 @@ import type { HealthResponse } from './types/health';
 import type { PlannerStatusResponse } from './types/planner';
 import type { TaskResponse } from './types/agent';
 import { fetchHealthStatus } from './services/healthService';
+import { subscribeBackendWakeState } from './services/api';
 import { fetchPlannerStatus } from './services/plannerService';
 import { listAllApprovals } from './services/approvalService';
 import { Navbar } from './components/layout/Navbar';
@@ -24,6 +25,7 @@ export function App() {
   const [planner, setPlanner] = useState<PlannerStatusResponse | null>(null);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
   const [isTelemetryLoading, setIsTelemetryLoading] = useState<boolean>(false);
+  const [isBackendWaking, setIsBackendWaking] = useState<boolean>(false);
 
   // Hash route parsing: #/command, #/mission/task_123, #/report/task_123, etc.
   const syncRouteFromHash = useCallback(() => {
@@ -86,9 +88,12 @@ export function App() {
     }
   }, []);
 
+  useEffect(() => subscribeBackendWakeState(setIsBackendWaking), []);
+
   useEffect(() => {
     void refreshTelemetry();
     const timer = setInterval(() => {
+      if (document.hidden) return;
       void refreshTelemetry();
     }, 5000);
     return () => clearInterval(timer);
@@ -121,6 +126,15 @@ export function App() {
         activeTaskId={activeTaskId}
         onModelChanged={refreshTelemetry}
       />
+
+      {isBackendWaking && (
+        <div
+          role="status"
+          className="border-b border-amber-500/30 bg-amber-950/40 px-4 py-2 text-center font-mono text-xs text-amber-200"
+        >
+          Waking up backend service (free-tier cold start can take 30–60s). Retrying automatically...
+        </div>
+      )}
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 py-6 sm:py-8">
         {currentView === 'command' && (

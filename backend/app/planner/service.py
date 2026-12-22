@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.groq_client import call_groq_json, is_gemini_fallback_trigger
+from app.core.telemetry import record_gemini_response_usage
 from app.planner.exceptions import (
     PlannerAuthenticationError,
     PlannerConfigurationError,
@@ -172,6 +173,7 @@ class GeminiPlannerService:
                     ),
                     timeout=settings.gemini_timeout_seconds,
                 )
+                record_gemini_response_usage(response, gemini_model)
 
                 raw_text = getattr(response, "text", None)
                 if not raw_text or not raw_text.strip():

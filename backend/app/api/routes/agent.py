@@ -347,3 +347,19 @@ async def get_agent_task_trace(
         return orchestrator.export_task_trace(task_id, write_to_disk=False)
     except AgentOrchestrationError as exc:
         _raise_http_error(exc)
+
+
+@router.get(
+    "/tasks/{task_id}/telemetry",
+    summary="Get per-task token usage, estimated cost, and phase timings",
+)
+async def get_agent_task_telemetry(
+    task_id: str,
+    request: Request,
+) -> dict[str, object]:
+    """Return cost ledger and phase latencies for an active or completed task."""
+    orchestrator = _get_orchestrator(request)
+    try:
+        return orchestrator.get_task_telemetry(task_id)
+    except AgentOrchestrationError as exc:
+        _raise_http_error(exc)
