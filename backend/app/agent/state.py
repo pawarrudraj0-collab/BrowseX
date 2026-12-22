@@ -21,6 +21,7 @@ class AgentState(str, Enum):
     WAITING_APPROVAL = "WAITING_APPROVAL"
     REPORTING = "REPORTING"
     COMPLETED = "COMPLETED"
+    PARTIAL = "PARTIAL"
     FAILED = "FAILED"
     BLOCKED = "BLOCKED"
     CANCELLED = "CANCELLED"
@@ -29,6 +30,7 @@ class AgentState(str, Enum):
 TERMINAL_STATES = frozenset(
     {
         AgentState.COMPLETED,
+        AgentState.PARTIAL,
         AgentState.FAILED,
         AgentState.BLOCKED,
         AgentState.CANCELLED,
@@ -66,8 +68,9 @@ VALID_TRANSITIONS: dict[AgentState, frozenset[AgentState]] = {
         }
     ),
     AgentState.WAITING_APPROVAL: frozenset({AgentState.EXECUTING, AgentState.BLOCKED}),
-    AgentState.REPORTING: frozenset({AgentState.COMPLETED}),
+    AgentState.REPORTING: frozenset({AgentState.COMPLETED, AgentState.PARTIAL}),
     AgentState.COMPLETED: frozenset(),
+    AgentState.PARTIAL: frozenset(),
     AgentState.FAILED: frozenset(),
     AgentState.BLOCKED: frozenset(),
     AgentState.CANCELLED: frozenset(),

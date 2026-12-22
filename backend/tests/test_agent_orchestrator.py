@@ -472,11 +472,11 @@ async def test_orchestrator_execution_and_cancellation(
     for _ in range(30):
         await asyncio.sleep(0.3)
         current = orchestrator.get_task(task_res.task_id)
-        if current.status in ("completed", "failed", "cancelled"):
+        if current.status in ("completed", "partial", "failed", "cancelled"):
             break
 
     final_task = orchestrator.get_task(task_res.task_id)
-    assert final_task.status in ("completed", "active")
+    assert final_task.status in ("completed", "partial", "active")
 
     # Verify event history
     events_res = orchestrator.get_task_events(task_res.task_id)
@@ -485,13 +485,14 @@ async def test_orchestrator_execution_and_cancellation(
     assert "TASK_CREATED" in event_types
     assert "PLAN_GENERATED" in event_types
 
-    # Test safe idempotent cancellation
+    # Test safe idempotent cancellation (terminal tasks remain terminal)
+    expected_cancel_status = final_task.status if final_task.status in ("completed", "partial") else "cancelled"
     cancel_res = orchestrator.cancel_task(task_res.task_id)
-    assert cancel_res.status == "cancelled"
+    assert cancel_res.status == expected_cancel_status
 
     # Repeated cancellation is idempotent
     cancel_res2 = orchestrator.cancel_task(task_res.task_id)
-    assert cancel_res2.status == "cancelled"
+    assert cancel_res2.status == expected_cancel_status
 
     await orchestrator.shutdown()
     await runtime.shutdown()

@@ -167,6 +167,7 @@ class AgentOrchestrator:
         handle.state_machine.transition(target_state, reason=reason)
         status_map = {
             AgentState.COMPLETED: "completed",
+            AgentState.PARTIAL: "partial",
             AgentState.FAILED: "failed",
             AgentState.BLOCKED: "blocked",
             AgentState.CANCELLED: "cancelled",
@@ -218,6 +219,90 @@ class AgentOrchestrator:
         handle.asyncio_task = asyncio_task
 
         return self.get_task(task_id)
+
+    @staticmethod
+    def _normalize_criterion(name: str) -> str:
+        """Normalize a criterion/field name for deterministic coverage checks."""
+        return "_".join(name.strip().lower().replace("-", " ").split())
+
+    def _evaluate_completion_gate(
+        self,
+        handle: ActiveTaskHandle,
+        request: CreateTaskRequest,
+        sources: list[Any],
+        findings: list[Any],
+        report: Any,
+    ) -> tuple[bool, list[str], dict[str, Any]]:
+        """Verify source, entity, and criterion coverage before allowing COMPLETED."""
+        reasons: list[str] = []
+
+        target_source_count = (
+            request.preferred_source_count
+            if request.preferred_source_count is not None
+            else (handle.plan.target_source_count if handle.plan else 1)
+        )
+        required_criteria = (
+            [c.name for c in handle.plan.criteria]
+            if (handle.plan and handle.plan.criteria)
+            else (list(request.comparison_criteria) if request.comparison_criteria else [])
+        )
+
+        verified_findings = [
+            f
+            for f in findings
+            if getattr(f, "verification_status", None) in ("verified", "contradictory")
+        ]
+        covered_source_ids = {f.source_id for f in verified_findings if getattr(f, "source_id", None)}
+        covered_entities = {f.entity_name for f in verified_findings if getattr(f, "entity_name", None)}
+        canonical_source_count = len({getattr(s, "canonical_url", s.source_id) for s in sources})
+
+        if canonical_source_count < target_source_count:
+            reasons.append(
+                f"Only {canonical_source_count}/{target_source_count} requested source(s) were gathered."
+            )
+
+        if len(covered_entities) < target_source_count and len(covered_source_ids) < target_source_count:
+            reasons.append(
+                f"Verified evidence covers {max(len(covered_entities), len(covered_source_ids))}/{target_source_count} requested source(s)/entity(ies)."
+            )
+
+        norm_required = {self._normalize_criterion(c) for c in required_criteria if c.strip()}
+        norm_covered = {
+            self._normalize_criterion(f.field_name)
+            for f in verified_findings
+            if getattr(f, "field_name", "")
+        }
+        missing_criteria = sorted(norm_required - norm_covered)
+        if missing_criteria:
+            reasons.append(
+                f"Missing verified evidence for comparison criteria: {', '.join(missing_criteria)}."
+            )
+
+        if handle.progress.failed_steps > 0:
+            reasons.append(
+                f"{handle.progress.failed_steps} planned step(s) failed or stopped early."
+            )
+
+        report_status = getattr(report, "completion_status", None)
+        if report_status and report_status != "complete":
+            reasons.append(
+                f"Report completion status is '{report_status}' (not 'complete')."
+            )
+
+        coverage: dict[str, Any] = {
+            "target_source_count": target_source_count,
+            "sources_gathered": canonical_source_count,
+            "verified_sources": len(covered_source_ids),
+            "verified_entities": len(covered_entities),
+            "required_criteria": sorted(norm_required),
+            "covered_criteria": sorted(norm_covered),
+            "missing_criteria": missing_criteria,
+            "executed_actions": handle.progress.executed_actions,
+            "completed_steps": handle.progress.completed_steps,
+            "failed_steps": handle.progress.failed_steps,
+            "report_completion_status": report_status,
+        }
+        return (len(reasons) == 0), reasons, coverage
 
     async def _run_task_pipeline(
         self,
@@ -298,6 +383,10 @@ class AgentOrchestrator:
 
             if not handle.cancelled and not handle.kill_requested:
                 self._update_task_state(handle, AgentState.REPORTING, "Synthesizing research execution results")
+                sources: list[Any] = []
+                findings: list[Any] = []
+                report: Any = None
+                report_error: str | None = None
                 try:
                     sources = self.research_db.get_sources(task_id)
                     findings = self.research_db.get_findings(task_id)
@@ -335,16 +424,100 @@ class AgentOrchestrator:
                         },
                     )
                 except Exception as rep_err:
-                    logger.warning("Error generating research report for task %s: %s", task_id, rep_err)
+                    report_error = str(redact_secrets(str(rep_err)))
+                    logger.warning("Error generating research report for task %s: %s", task_id, report_error)
+                    self._record_event(
+                        task_id,
+                        "REPORT_GENERATION_FAILED",
+                        {"error": report_error},
+                    )
 
                 await asyncio.sleep(0.1)
-                self._update_task_state(handle, AgentState.COMPLETED, "All research steps processed")
-                self._record_event(task_id, "TASK_COMPLETED", {"completed_steps": handle.progress.completed_steps})
-                self.db.update_task(
-                    task_id=task_id,
-                    completed_at=datetime.now(timezone.utc).isoformat(),
-                    status="completed",
-                )
+
+                if report_error is not None:
+                    verified_count = sum(
+                        1
+                        for f in findings
+                        if getattr(f, "verification_status", None) in ("verified", "contradictory")
+                    )
+                    err_summary = f"Report generation failed: {report_error}"
+                    if verified_count > 0:
+                        self._update_task_state(handle, AgentState.PARTIAL, err_summary)
+                        self._record_event(
+                            task_id,
+                            "TASK_PARTIAL",
+                            {
+                                "completed_steps": handle.progress.completed_steps,
+                                "reasons": [err_summary],
+                                "verified_findings_preserved": verified_count,
+                            },
+                        )
+                        self.db.update_task(
+                            task_id=task_id,
+                            completed_at=datetime.now(timezone.utc).isoformat(),
+                            status="partial",
+                            error_summary=err_summary,
+                        )
+                    else:
+                        self._update_task_state(handle, AgentState.FAILED, err_summary)
+                        self._record_event(
+                            task_id,
+                            "TASK_FAILED",
+                            {"error": err_summary},
+                        )
+                        self.db.update_task(
+                            task_id=task_id,
+                            completed_at=datetime.now(timezone.utc).isoformat(),
+                            status="failed",
+                            error_summary=err_summary,
+                        )
+                else:
+                    gate_passed, gate_reasons, coverage = self._evaluate_completion_gate(
+                        handle=handle,
+                        request=request,
+                        sources=sources,
+                        findings=findings,
+                        report=report,
+                    )
+                    self._record_event(
+                        task_id,
+                        "COMPLETION_GATE_EVALUATED",
+                        {
+                            "passed": gate_passed,
+                            "reasons": gate_reasons,
+                            "coverage": coverage,
+                        },
+                    )
+                    if gate_passed:
+                        self._update_task_state(handle, AgentState.COMPLETED, "All research steps and coverage criteria verified")
+                        self._record_event(
+                            task_id,
+                            "TASK_COMPLETED",
+                            {"completed_steps": handle.progress.completed_steps, "coverage": coverage},
+                        )
+                        self.db.update_task(
+                            task_id=task_id,
+                            completed_at=datetime.now(timezone.utc).isoformat(),
+                            status="completed",
+                        )
+                    else:
+                        partial_summary = "; ".join(gate_reasons)
+                        self._update_task_state(handle, AgentState.PARTIAL, partial_summary)
+                        self._record_event(
+                            task_id,
+                            "TASK_PARTIAL",
+                            {
+                                "completed_steps": handle.progress.completed_steps,
+                                "reasons": gate_reasons,
+                                "coverage": coverage,
+                            },
+                        )
+                        self.db.update_task(
+                            task_id=task_id,
+                            completed_at=datetime.now(timezone.utc).isoformat(),
+                            status="partial",
+                            error_summary=partial_summary,
+                        )
 
         except TaskKilledError as kill_err:
             logger.info("Task %s was aborted by kill switch: %s", task_id, kill_err)
@@ -910,16 +1083,17 @@ class AgentOrchestrator:
         """Request safe, idempotent task cancellation."""
         handle = self._active_tasks.get(task_id)
         if handle is not None:
+            if handle.state_machine.is_terminal:
+                return self.get_task(task_id)
             handle.cancelled = True
             handle.approval_event.set()
             if handle.asyncio_task and not handle.asyncio_task.done():
                 handle.asyncio_task.cancel()
 
-            if not handle.state_machine.is_terminal:
-                try:
-                    handle.state_machine.transition(AgentState.CANCELLED, "Explicit user cancellation")
-                except InvalidStateTransitionError:
-                    pass
+            try:
+                handle.state_machine.transition(AgentState.CANCELLED, "Explicit user cancellation")
+            except InvalidStateTransitionError:
+                pass
 
             self.db.cancel_pending_approvals_for_task(task_id, reason="Task cancelled by user.")
             self._record_event(task_id, "TASK_CANCELLED", {"reason": "User cancellation"})
@@ -938,7 +1112,7 @@ class AgentOrchestrator:
             raise TaskNotFoundError(f"Task '{task_id}' was not found.")
 
         self.db.cancel_pending_approvals_for_task(task_id, reason="Task cancelled by user.")
-        if task.status != "cancelled":
+        if task.status not in ("completed", "partial", "failed", "blocked", "cancelled"):
             self.db.update_task(
                 task_id=task_id,
                 current_state=AgentState.CANCELLED.value,

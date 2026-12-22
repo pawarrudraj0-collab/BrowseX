@@ -24,8 +24,11 @@ TaskEventType = Literal[
     "RECOVERY_STARTED",
     "STEP_COMPLETED",
     "REPORT_GENERATED",
+    "REPORT_GENERATION_FAILED",
+    "COMPLETION_GATE_EVALUATED",
     "TASK_CANCELLED",
     "TASK_FAILED",
+    "TASK_PARTIAL",
     "TASK_COMPLETED",
     "APPROVAL_REQUESTED",
     "APPROVAL_GRANTED",
@@ -151,7 +154,7 @@ class TaskResponse(BaseModel):
 
     task_id: str
     objective: str
-    status: Literal["active", "completed", "failed", "cancelled", "blocked"]
+    status: Literal["active", "completed", "partial", "failed", "cancelled", "blocked"]
     current_state: str
     progress: ResearchProgress
     created_at: datetime

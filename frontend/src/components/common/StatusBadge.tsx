@@ -61,6 +61,13 @@ export function StatusBadge({ type, value, size = 'sm' }: StatusBadgeProps) {
             COMPLETED
           </span>
         );
+      case 'PARTIAL':
+        return (
+          <span className={`inline-flex items-center gap-1.5 rounded font-mono font-medium border border-amber-500/40 bg-amber-950/30 text-amber-300 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            PARTIAL
+          </span>
+        );
       case 'FAILED':
       case 'BLOCKED':
         return (
@@ -100,6 +107,13 @@ export function StatusBadge({ type, value, size = 'sm' }: StatusBadgeProps) {
           <span className={`inline-flex items-center gap-1.5 rounded font-mono font-medium border border-emerald-500/40 bg-emerald-950/30 text-emerald-300 ${sizeClasses}`}>
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             COMPLETED
+          </span>
+        );
+      case 'partial':
+        return (
+          <span className={`inline-flex items-center gap-1.5 rounded font-mono font-medium border border-amber-500/40 bg-amber-950/30 text-amber-300 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            PARTIAL
           </span>
         );
       case 'failed':

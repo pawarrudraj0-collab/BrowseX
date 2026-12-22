@@ -12,11 +12,12 @@ export type AgentState =
   | 'WAITING_APPROVAL'
   | 'REPORTING'
   | 'COMPLETED'
+  | 'PARTIAL'
   | 'FAILED'
   | 'BLOCKED'
   | 'CANCELLED';
 
-export type TaskStatus = 'active' | 'completed' | 'failed' | 'cancelled' | 'blocked';
+export type TaskStatus = 'active' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'blocked';
 
 export type TaskEventType =
   | 'TASK_CREATED'
@@ -32,8 +33,11 @@ export type TaskEventType =
   | 'RECOVERY_STARTED'
   | 'STEP_COMPLETED'
   | 'REPORT_GENERATED'
+  | 'REPORT_GENERATION_FAILED'
+  | 'COMPLETION_GATE_EVALUATED'
   | 'TASK_CANCELLED'
   | 'TASK_FAILED'
+  | 'TASK_PARTIAL'
   | 'TASK_COMPLETED'
   | 'APPROVAL_REQUESTED'
   | 'APPROVAL_GRANTED'

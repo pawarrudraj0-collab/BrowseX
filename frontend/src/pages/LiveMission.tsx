@@ -17,7 +17,7 @@ interface LiveMissionProps {
   onSelectTask: (taskId: string) => void;
 }
 
-const TERMINAL_STATES = new Set(['COMPLETED', 'FAILED', 'BLOCKED', 'CANCELLED']);
+const TERMINAL_STATES = new Set(['COMPLETED', 'PARTIAL', 'FAILED', 'BLOCKED', 'CANCELLED']);
 
 export function LiveMission({
   taskId,

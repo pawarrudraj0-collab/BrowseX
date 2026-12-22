@@ -1,0 +1,757 @@
+{
+  "task_id": "06e59405e4194de997730ff94979bff7",
+  "objective": "Find three suitable online courses for learning Python. Compare their duration, price, curriculum, and beginner suitability.",
+  "status": "completed",
+  "current_state": "COMPLETED",
+  "created_at": "2026-12-22T14:15:41.021845Z",
+  "completed_at": "2026-12-22T14:15:42.866528Z",
+  "duration_seconds": 1.84,
+  "action_count": 3,
+  "plan": {
+    "plan_id": "66f82364e6764c9b8b2f1712c77aa4ef",
+    "original_objective": "Find three suitable online courses for learning Python. Compare their duration, price, curriculum, and beginner suitability.",
+    "objective_summary": "Compare three online Python courses across four verified criteria.",
+    "topic": "Python Programming Online Courses",
+    "intent": "comparison",
+    "target_source_count": 3,
+    "criteria": [
+      {
+        "name": "duration",
+        "description": "Course length",
+        "required": true,
+        "expected_data_type": "text"
+      },
+      {
+        "name": "price",
+        "description": "Tuition or cost",
+        "required": true,
+        "expected_data_type": "currency"
+      },
+      {
+        "name": "curriculum",
+        "description": "Core topics covered",
+        "required": true,
+        "expected_data_type": "text"
+      },
+      {
+        "name": "beginner_suitability",
+        "description": "Suitability for beginners",
+        "required": true,
+        "expected_data_type": "text"
+      }
+    ],
+    "sources": [
+      {
+        "source_id": "src_1",
+        "purpose": "Inspect Python Foundations syllabus and pricing",
+        "suggested_search_query": "https://courses.example.org/python-foundations"
+      },
+      {
+        "source_id": "src_2",
+        "purpose": "Inspect Practical Python Bootcamp syllabus and pricing",
+        "suggested_search_query": "https://academy.example.org/python-bootcamp"
+      },
+      {
+        "source_id": "src_3",
+        "purpose": "Inspect Python for Everyone syllabus and pricing",
+        "suggested_search_query": "https://learn.example.org/python-for-all"
+      }
+    ],
+    "steps": [
+      {
+        "step_id": "step_1",
+        "description": "Navigate to Python Foundations and collect verified criteria.",
+        "source_id": "src_1",
+        "expected_information": "duration, price, curriculum, beginner suitability",
+        "success_condition": "duration price curriculum beginner"
+      },
+      {
+        "step_id": "step_2",
+        "description": "Navigate to Practical Python Bootcamp and collect verified criteria.",
+        "source_id": "src_2",
+        "expected_information": "duration, price, curriculum, beginner suitability",
+        "success_condition": "duration price curriculum beginner"
+      },
+      {
+        "step_id": "step_3",
+        "description": "Navigate to Python for Everyone and collect verified criteria.",
+        "source_id": "src_3",
+        "expected_information": "duration, price, curriculum, beginner suitability",
+        "success_condition": "duration price curriculum beginner"
+      }
+    ],
+    "verification_requirements": [
+      {
+        "requirement": "All claims must match verbatim observed text.",
+        "validation_method": "exact_substring_match"
+      }
+    ],
+    "completion_conditions": [
+      "All three Python course sources visited and verified across all four criteria."
+    ],
+    "created_at": "2026-12-22T14:15:41.127543Z"
+  },
+  "events": [
+    {
+      "event_id": "evt_b9c72a74ef85",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "TASK_CREATED",
+      "timestamp": "2026-12-22T14:15:41.025801Z",
+      "data": {
+        "objective": "Find three suitable online courses for learning Python. Compare their duration, price, curriculum, and beginner suitability."
+      }
+    },
+    {
+      "event_id": "evt_99dc70eadf9c",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.062260Z",
+      "data": {
+        "from": "IDLE",
+        "to": "VALIDATING",
+        "reason": "Validating research objective"
+      }
+    },
+    {
+      "event_id": "evt_84376ff36c3a",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "VALIDATION_STARTED",
+      "timestamp": "2026-12-22T14:15:41.080429Z",
+      "data": {}
+    },
+    {
+      "event_id": "evt_a190c791959f",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.112839Z",
+      "data": {
+        "from": "VALIDATING",
+        "to": "PLANNING",
+        "reason": "Generating plan with Gemini"
+      }
+    },
+    {
+      "event_id": "evt_0732c6aaca4c",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "PLAN_GENERATED",
+      "timestamp": "2026-12-22T14:15:41.144448Z",
+      "data": {
+        "plan_id": "66f82364e6764c9b8b2f1712c77aa4ef",
+        "model": "deterministic-replay",
+        "steps_count": 3
+      }
+    },
+    {
+      "event_id": "evt_a4091e9509a2",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "BROWSER_SESSION_CREATED",
+      "timestamp": "2026-12-22T14:15:41.166131Z",
+      "data": {
+        "session_id": "demo_session_01"
+      }
+    },
+    {
+      "event_id": "evt_e8d91259291e",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.202160Z",
+      "data": {
+        "from": "PLANNING",
+        "to": "POLICY_CHECK",
+        "reason": "Selecting action for step step_1"
+      }
+    },
+    {
+      "event_id": "evt_8a3572258d72",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_PROPOSED",
+      "timestamp": "2026-12-22T14:15:41.218973Z",
+      "data": {
+        "action_type": "NAVIGATE",
+        "target": "https://courses.example.org/python-foundations",
+        "reason": "Visit Python Foundations to gather verified comparison evidence."
+      }
+    },
+    {
+      "event_id": "evt_4126d42a3af9",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.253187Z",
+      "data": {
+        "from": "POLICY_CHECK",
+        "to": "EXECUTING",
+        "reason": "Executing NAVIGATE"
+      }
+    },
+    {
+      "event_id": "evt_b086eba23545",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_STARTED",
+      "timestamp": "2026-12-22T14:15:41.272294Z",
+      "data": {
+        "action_id": "act_affaa25b3f",
+        "action_type": "NAVIGATE"
+      }
+    },
+    {
+      "event_id": "evt_feba1f48533a",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.328759Z",
+      "data": {
+        "from": "EXECUTING",
+        "to": "OBSERVING",
+        "reason": "Observing browser state"
+      }
+    },
+    {
+      "event_id": "evt_c961ab275acc",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_COMPLETED",
+      "timestamp": "2026-12-22T14:15:41.347845Z",
+      "data": {
+        "action_id": "act_affaa25b3f",
+        "url": "https://courses.example.org/python-foundations",
+        "title": "Python Foundations"
+      }
+    },
+    {
+      "event_id": "evt_0a4d5069869f",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.615723Z",
+      "data": {
+        "from": "OBSERVING",
+        "to": "VERIFYING",
+        "reason": "Verifying step step_1 outcome"
+      }
+    },
+    {
+      "event_id": "evt_e1199076cb43",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STEP_COMPLETED",
+      "timestamp": "2026-12-22T14:15:41.633861Z",
+      "data": {
+        "step_id": "step_1"
+      }
+    },
+    {
+      "event_id": "evt_169ed6e15b8b",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.665246Z",
+      "data": {
+        "from": "VERIFYING",
+        "to": "POLICY_CHECK",
+        "reason": "Selecting action for step step_2"
+      }
+    },
+    {
+      "event_id": "evt_ddc45347de98",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_PROPOSED",
+      "timestamp": "2026-12-22T14:15:41.679236Z",
+      "data": {
+        "action_type": "NAVIGATE",
+        "target": "https://academy.example.org/python-bootcamp",
+        "reason": "Visit Practical Python Bootcamp to gather verified comparison evidence."
+      }
+    },
+    {
+      "event_id": "evt_6035d54712a2",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.711685Z",
+      "data": {
+        "from": "POLICY_CHECK",
+        "to": "EXECUTING",
+        "reason": "Executing NAVIGATE"
+      }
+    },
+    {
+      "event_id": "evt_8d6135877e07",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_STARTED",
+      "timestamp": "2026-12-22T14:15:41.726939Z",
+      "data": {
+        "action_id": "act_6cf420a186",
+        "action_type": "NAVIGATE"
+      }
+    },
+    {
+      "event_id": "evt_847077d3f23d",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:41.772688Z",
+      "data": {
+        "from": "EXECUTING",
+        "to": "OBSERVING",
+        "reason": "Observing browser state"
+      }
+    },
+    {
+      "event_id": "evt_98bee68a2b04",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_COMPLETED",
+      "timestamp": "2026-12-22T14:15:41.787613Z",
+      "data": {
+        "action_id": "act_6cf420a186",
+        "url": "https://academy.example.org/python-bootcamp",
+        "title": "Practical Python Bootcamp"
+      }
+    },
+    {
+      "event_id": "evt_5ea8bbfbe105",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:42.063878Z",
+      "data": {
+        "from": "OBSERVING",
+        "to": "VERIFYING",
+        "reason": "Verifying step step_2 outcome"
+      }
+    },
+    {
+      "event_id": "evt_b3766c34d37d",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STEP_COMPLETED",
+      "timestamp": "2026-12-22T14:15:42.079378Z",
+      "data": {
+        "step_id": "step_2"
+      }
+    },
+    {
+      "event_id": "evt_b8d82a7a2cb2",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:42.113276Z",
+      "data": {
+        "from": "VERIFYING",
+        "to": "POLICY_CHECK",
+        "reason": "Selecting action for step step_3"
+      }
+    },
+    {
+      "event_id": "evt_7c5d11a8ca2c",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_PROPOSED",
+      "timestamp": "2026-12-22T14:15:42.129728Z",
+      "data": {
+        "action_type": "NAVIGATE",
+        "target": "https://learn.example.org/python-for-all",
+        "reason": "Visit Python for Everyone to gather verified comparison evidence."
+      }
+    },
+    {
+      "event_id": "evt_a1e42e9b3fa6",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:42.175776Z",
+      "data": {
+        "from": "POLICY_CHECK",
+        "to": "EXECUTING",
+        "reason": "Executing NAVIGATE"
+      }
+    },
+    {
+      "event_id": "evt_459ee1059ca2",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_STARTED",
+      "timestamp": "2026-12-22T14:15:42.196584Z",
+      "data": {
+        "action_id": "act_b693935912",
+        "action_type": "NAVIGATE"
+      }
+    },
+    {
+      "event_id": "evt_f88e89111411",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:42.249444Z",
+      "data": {
+        "from": "EXECUTING",
+        "to": "OBSERVING",
+        "reason": "Observing browser state"
+      }
+    },
+    {
+      "event_id": "evt_78edee000de9",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "ACTION_COMPLETED",
+      "timestamp": "2026-12-22T14:15:42.267419Z",
+      "data": {
+        "action_id": "act_b693935912",
+        "url": "https://learn.example.org/python-for-all",
+        "title": "Python for Everyone"
+      }
+    },
+    {
+      "event_id": "evt_3628cd8d8f61",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:42.555522Z",
+      "data": {
+        "from": "OBSERVING",
+        "to": "VERIFYING",
+        "reason": "Verifying step step_3 outcome"
+      }
+    },
+    {
+      "event_id": "evt_3e219f1718d9",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STEP_COMPLETED",
+      "timestamp": "2026-12-22T14:15:42.574813Z",
+      "data": {
+        "step_id": "step_3"
+      }
+    },
+    {
+      "event_id": "evt_2ed1b0fa1018",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:42.611653Z",
+      "data": {
+        "from": "VERIFYING",
+        "to": "REPORTING",
+        "reason": "Synthesizing research execution results"
+      }
+    },
+    {
+      "event_id": "evt_c630b4616860",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "REPORT_GENERATED",
+      "timestamp": "2026-12-22T14:15:42.668819Z",
+      "data": {
+        "report_id": "rep_a6e3612311",
+        "completion_status": "complete",
+        "sources_count": 3,
+        "findings_count": 12,
+        "contradictions_count": 0
+      }
+    },
+    {
+      "event_id": "evt_e00af1519aed",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "COMPLETION_GATE_EVALUATED",
+      "timestamp": "2026-12-22T14:15:42.793937Z",
+      "data": {
+        "passed": true,
+        "reasons": [],
+        "coverage": {
+          "target_source_count": 3,
+          "sources_gathered": 3,
+          "verified_sources": 3,
+          "verified_entities": 3,
+          "required_criteria": [
+            "beginner_suitability",
+            "curriculum",
+            "duration",
+            "price"
+          ],
+          "covered_criteria": [
+            "beginner_suitability",
+            "curriculum",
+            "duration",
+            "price"
+          ],
+          "missing_criteria": [],
+          "executed_actions": 3,
+          "completed_steps": 3,
+          "failed_steps": 0,
+          "report_completion_status": "complete"
+        }
+      }
+    },
+    {
+      "event_id": "evt_ab159a1052dd",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "STATE_CHANGED",
+      "timestamp": "2026-12-22T14:15:42.829720Z",
+      "data": {
+        "from": "REPORTING",
+        "to": "COMPLETED",
+        "reason": "All research steps and coverage criteria verified"
+      }
+    },
+    {
+      "event_id": "evt_5a622ae95d93",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "event_type": "TASK_COMPLETED",
+      "timestamp": "2026-12-22T14:15:42.847211Z",
+      "data": {
+        "completed_steps": 3,
+        "coverage": {
+          "target_source_count": 3,
+          "sources_gathered": 3,
+          "verified_sources": 3,
+          "verified_entities": 3,
+          "required_criteria": [
+            "beginner_suitability",
+            "curriculum",
+            "duration",
+            "price"
+          ],
+          "covered_criteria": [
+            "beginner_suitability",
+            "curriculum",
+            "duration",
+            "price"
+          ],
+          "missing_criteria": [],
+          "executed_actions": 3,
+          "completed_steps": 3,
+          "failed_steps": 0,
+          "report_completion_status": "complete"
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "action_id": "act_affaa25b3f",
+      "action_type": "NAVIGATE",
+      "target": null,
+      "parameters": {},
+      "reason": "",
+      "expected_outcome": "",
+      "associated_research_step": null
+    },
+    {
+      "action_id": "act_6cf420a186",
+      "action_type": "NAVIGATE",
+      "target": null,
+      "parameters": {},
+      "reason": "",
+      "expected_outcome": "",
+      "associated_research_step": null
+    },
+    {
+      "action_id": "act_b693935912",
+      "action_type": "NAVIGATE",
+      "target": null,
+      "parameters": {},
+      "reason": "",
+      "expected_outcome": "",
+      "associated_research_step": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "fnd_3a0507f07c",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_9607a441e3",
+      "entity_name": "Python Foundations",
+      "field_name": "duration",
+      "value": "8 weeks",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_51275b205a",
+      "verbatim_quote": "Duration: 8 weeks.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.397249Z"
+    },
+    {
+      "finding_id": "fnd_b6beaa8764",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_9607a441e3",
+      "entity_name": "Python Foundations",
+      "field_name": "price",
+      "value": "Free to audit ($49 certificate)",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_94681d08be",
+      "verbatim_quote": "Price: Free to audit ($49 certificate).",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.397297Z"
+    },
+    {
+      "finding_id": "fnd_c0de0dd9fe",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_9607a441e3",
+      "entity_name": "Python Foundations",
+      "field_name": "curriculum",
+      "value": "Variables, control flow, functions, OOP, and unit testing",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_a1992dde74",
+      "verbatim_quote": "Curriculum: Variables, control flow, functions, OOP, and unit testing.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.397338Z"
+    },
+    {
+      "finding_id": "fnd_67c5f8bace",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_9607a441e3",
+      "entity_name": "Python Foundations",
+      "field_name": "beginner_suitability",
+      "value": "No prior programming experience required",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_cbcd58571c",
+      "verbatim_quote": "Beginner suitability: No prior programming experience required.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.397360Z"
+    },
+    {
+      "finding_id": "fnd_741f43ad1e",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_5b0ae48709",
+      "entity_name": "Practical Python Bootcamp",
+      "field_name": "duration",
+      "value": "12 weeks",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_ac2104c6cf",
+      "verbatim_quote": "Duration: 12 weeks.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.838633Z"
+    },
+    {
+      "finding_id": "fnd_33f7bc01f2",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_5b0ae48709",
+      "entity_name": "Practical Python Bootcamp",
+      "field_name": "price",
+      "value": "$199 one-time",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_a486ebef50",
+      "verbatim_quote": "Price: $199 one-time.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.838663Z"
+    },
+    {
+      "finding_id": "fnd_ef0edba0a1",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_5b0ae48709",
+      "entity_name": "Practical Python Bootcamp",
+      "field_name": "curriculum",
+      "value": "Data structures, APIs, SQL, Flask, and automation projects",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_87e89f9b73",
+      "verbatim_quote": "Curriculum: Data structures, APIs, SQL, Flask, and automation projects.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.838685Z"
+    },
+    {
+      "finding_id": "fnd_d2fd49eedf",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_5b0ae48709",
+      "entity_name": "Practical Python Bootcamp",
+      "field_name": "beginner_suitability",
+      "value": "Designed for complete beginners with guided labs",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_ddafcf6eeb",
+      "verbatim_quote": "Beginner suitability: Designed for complete beginners with guided labs.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:41.838704Z"
+    },
+    {
+      "finding_id": "fnd_38eadd4bde",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_7488fc82f5",
+      "entity_name": "Python for Everyone",
+      "field_name": "duration",
+      "value": "6 weeks",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_63716e643f",
+      "verbatim_quote": "Duration: 6 weeks.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:42.313412Z"
+    },
+    {
+      "finding_id": "fnd_f549ef12d1",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_7488fc82f5",
+      "entity_name": "Python for Everyone",
+      "field_name": "price",
+      "value": "$39 per month",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_fd21f77cd4",
+      "verbatim_quote": "Price: $39 per month.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:42.313438Z"
+    },
+    {
+      "finding_id": "fnd_37d4d1bd3d",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_7488fc82f5",
+      "entity_name": "Python for Everyone",
+      "field_name": "curriculum",
+      "value": "Syntax basics, files, JSON, web scraping, and data analysis",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_1a94cff1a6",
+      "verbatim_quote": "Curriculum: Syntax basics, files, JSON, web scraping, and data analysis.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:42.313458Z"
+    },
+    {
+      "finding_id": "fnd_84f629350d",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "source_id": "src_7488fc82f5",
+      "entity_name": "Python for Everyone",
+      "field_name": "beginner_suitability",
+      "value": "Beginner-friendly pace with zero prerequisites",
+      "confidence": 1.0,
+      "evidence_snippet_id": "ev_a32b6c4cc6",
+      "verbatim_quote": "Beginner suitability: Beginner-friendly pace with zero prerequisites.",
+      "verification_status": "verified",
+      "notes": null,
+      "extracted_at": "2026-12-22T14:15:42.313487Z"
+    }
+  ],
+  "missing_data": [],
+  "contradictions": [],
+  "sources": [
+    {
+      "source_id": "src_9607a441e3",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "url": "https://courses.example.org/python-foundations",
+      "canonical_url": "https://courses.example.org/python-foundations",
+      "title": "Python Foundations",
+      "http_status": 200,
+      "first_visited_at": "2026-12-22T14:15:41.290679Z",
+      "last_visited_at": "2026-12-22T14:15:41.381088Z",
+      "visit_count": 2,
+      "redirect_history": [],
+      "reliability_score": 1.0
+    },
+    {
+      "source_id": "src_5b0ae48709",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "url": "https://academy.example.org/python-bootcamp",
+      "canonical_url": "https://academy.example.org/python-bootcamp",
+      "title": "Practical Python Bootcamp",
+      "http_status": 200,
+      "first_visited_at": "2026-12-22T14:15:41.742658Z",
+      "last_visited_at": "2026-12-22T14:15:41.820523Z",
+      "visit_count": 2,
+      "redirect_history": [],
+      "reliability_score": 1.0
+    },
+    {
+      "source_id": "src_7488fc82f5",
+      "task_id": "06e59405e4194de997730ff94979bff7",
+      "url": "https://learn.example.org/python-for-all",
+      "canonical_url": "https://learn.example.org/python-for-all",
+      "title": "Python for Everyone",
+      "http_status": 200,
+      "first_visited_at": "2026-12-22T14:15:42.214632Z",
+      "last_visited_at": "2026-12-22T14:15:42.298891Z",
+      "visit_count": 2,
+      "redirect_history": [],
+      "reliability_score": 1.0
+    }
+  ],
+  "screenshots": [],
+  "approvals": [],
+  "redaction_verified": true,
+  "exported_at": "2026-12-22T14:15:42.965835Z",
+  "demo_replay": true,
+  "report_completion_status": "complete"
+}

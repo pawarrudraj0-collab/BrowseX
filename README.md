@@ -186,6 +186,16 @@ backend\.venv\Scripts\python.exe backend\scripts\run_benchmark.py
 
 Outputs an ASCII scorecard and exports structured JSON to `traces/benchmark_results.json`.
 
+### Credential-Free Example Mission Replay (No API Keys Required)
+
+To replay a complete deterministic 3-source Python course comparison through the real `AgentOrchestrator`, `ActionPolicy`, `PermissionEngine`, `ResearchVerifier`, and `ResearchReportGenerator` **without any Gemini or Groq API keys**:
+
+```powershell
+backend\.venv\Scripts\python.exe backend\scripts\run_example_mission.py
+```
+
+This generates a full, secret-redacted execution trace with verified verbatim evidence for all 3 sources and 4 comparison criteria at [`traces/demo_3course_comparison.json`](file:///traces/demo_3course_comparison.json).
+
 ---
 
 ## Quality & Verification Commands
