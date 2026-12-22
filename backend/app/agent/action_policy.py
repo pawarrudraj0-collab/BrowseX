@@ -11,9 +11,12 @@ from app.browser.schemas import PageObservation
 
 _SENSITIVE_TEXT_PATTERNS = [
     re.compile(r"\b(password|passphrase|secret|credential|token)\b", re.IGNORECASE),
-    re.compile(r"\b(sign\s*in|log\s*in|login|signin|auth)\b", re.IGNORECASE),
     re.compile(r"\b(checkout|purchase|buy\s*now|pay\s*now|credit\s*card)\b", re.IGNORECASE),
     re.compile(r"\b(delete\s*account|terminate|cancel\s*subscription)\b", re.IGNORECASE),
+]
+
+_APPROVAL_GATED_AUTH_PATTERNS = [
+    re.compile(r"\b(sign\s*in|log\s*in|login|signin|auth)\b", re.IGNORECASE),
 ]
 
 _ALLOWED_WAIT_CONDITIONS = frozenset({"domcontentloaded", "load", "networkidle"})
@@ -29,6 +32,7 @@ class PolicyContext:
     started_at: datetime
     max_duration_seconds: int
     current_observation: PageObservation | None = None
+    approved_operation_hash: str | None = None
 
 
 @dataclass
@@ -128,6 +132,24 @@ class ActionPolicy:
                         allowed=False,
                         reason=f"Interaction with sensitive element '{action.target}' is prohibited (matched '{pattern.pattern}').",
                     )
+
+            for pattern in _APPROVAL_GATED_AUTH_PATTERNS:
+                if pattern.search(searchable_text):
+                    from app.agent.permissions import compute_operation_hash
+
+                    expected_hash = compute_operation_hash(
+                        action.action_type,
+                        action.target,
+                        action.parameters,
+                    )
+                    if context.approved_operation_hash != expected_hash:
+                        return ActionPolicyDecision(
+                            allowed=False,
+                            reason=(
+                                f"Authentication interaction with '{action.target}' requires "
+                                f"explicit operator approval (matched '{pattern.pattern}')."
+                            ),
+                        )
 
         elif action.action_type == "WAIT":
             condition = action.parameters.get("condition", "domcontentloaded")

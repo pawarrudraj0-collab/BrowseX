@@ -95,6 +95,7 @@ class ActiveTaskHandle:
         self.started_at = datetime.now(timezone.utc)
         self.pending_approval: ApprovalRequest | None = None
         self.approval_event: asyncio.Event = asyncio.Event()
+        self.cancel_event: asyncio.Event = asyncio.Event()
 
 
 class AgentOrchestrator:
@@ -224,6 +225,60 @@ class AgentOrchestrator:
     def _normalize_criterion(name: str) -> str:
         """Normalize a criterion/field name for deterministic coverage checks."""
         return "_".join(name.strip().lower().replace("-", " ").split())
+
+    async def _await_with_cancellation(
+        self,
+        handle: ActiveTaskHandle,
+        coro: Any,
+        operation_name: str,
+    ) -> Any:
+        """Race an active browser tool call against handle.cancel_event for clean mid-action abort."""
+        if handle.kill_requested or handle.cancel_event.is_set() and handle.kill_requested:
+            coro.close()
+            raise TaskKilledError(f"Task killed before {operation_name}")
+        if handle.cancelled or handle.cancel_event.is_set():
+            coro.close()
+            raise TaskCancelledError(f"Task cancelled before {operation_name}")
+
+        op_task = asyncio.create_task(coro)
+        cancel_task = asyncio.create_task(handle.cancel_event.wait())
+        try:
+            done, pending = await asyncio.wait(
+                {op_task, cancel_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if cancel_task in done and op_task in pending:
+                # Cooperative mid-action abort: tear down browser context cleanly first
+                if handle.browser_session is not None:
+                    try:
+                        await self.browser_session_manager.close_session(handle.browser_session.session_id)
+                    except Exception as close_err:
+                        logger.warning(
+                            "Error closing browser session during mid-action cancel for task %s: %s",
+                            handle.task_id,
+                            close_err,
+                        )
+                    finally:
+                        handle.browser_session = None
+
+                op_task.cancel()
+                try:
+                    await op_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+
+                if handle.kill_requested:
+                    raise TaskKilledError(f"Task killed mid-action during {operation_name}")
+                raise TaskCancelledError(f"Task cancelled mid-action during {operation_name}")
+
+            return op_task.result()
+        finally:
+            if not cancel_task.done():
+                cancel_task.cancel()
+                try:
+                    await cancel_task
+                except asyncio.CancelledError:
+                    pass
 
     def _evaluate_completion_gate(
         self,
@@ -809,6 +864,7 @@ class AgentOrchestrator:
                             )
                             # Single-use consumption of approval
                             self.db.update_approval_status(appr_id, "consumed", "Action authorized and consumed for execution")
+                            context.approved_operation_hash = current_appr.operation_hash
                             break
                         elif current_appr.status == "rejected":
                             self._record_event(
@@ -866,8 +922,12 @@ class AgentOrchestrator:
             last_screenshot_url: str | None = None
             try:
                 if action.action_type == "NAVIGATE":
-                    nav_res = await self.browser_executor.navigate(
-                        session, NavigateRequest(url=action.target or "")
+                    nav_res = await self._await_with_cancellation(
+                        handle,
+                        self.browser_executor.navigate(
+                            session, NavigateRequest(url=action.target or "")
+                        ),
+                        "NAVIGATE",
                     )
                     if nav_res.final_url and nav_res.final_url not in handle.progress.visited_urls:
                         handle.progress.visited_urls.append(nav_res.final_url)
@@ -918,23 +978,37 @@ class AgentOrchestrator:
                         expected_href=matching_elem.href if matching_elem else None,
                         expected_occurrence=occurrence_index,
                     )
-                    await self.browser_executor.click(session, click_req)
+                    await self._await_with_cancellation(
+                        handle,
+                        self.browser_executor.click(session, click_req),
+                        "CLICK",
+                    )
 
                 elif action.action_type == "WAIT":
                     condition = action.parameters.get("condition", "domcontentloaded")
                     timeout_ms = action.parameters.get("timeout_ms", 5000)
-                    await self.browser_executor.wait(
-                        session, WaitRequest(condition=condition, timeout_ms=timeout_ms)
+                    await self._await_with_cancellation(
+                        handle,
+                        self.browser_executor.wait(
+                            session, WaitRequest(condition=condition, timeout_ms=timeout_ms)
+                        ),
+                        "WAIT",
                     )
 
                 elif action.action_type == "SCREENSHOT":
-                    shot_res = await self.browser_executor.capture_screenshot(
-                        session, ScreenshotRequest(full_page=False)
+                    shot_res = await self._await_with_cancellation(
+                        handle,
+                        self.browser_executor.capture_screenshot(
+                            session, ScreenshotRequest(full_page=False)
+                        ),
+                        "SCREENSHOT",
                     )
                     shot_filename = getattr(shot_res, "filename", None)
                     if isinstance(shot_filename, str) and shot_filename:
                         last_screenshot_url = f"/api/screenshots/{shot_filename}"
 
+            except (TaskKilledError, TaskCancelledError):
+                raise
             except Exception as exc:
                 execution_error = str(redact_secrets(str(exc)))
                 logger.warning("Action %s failed: %s", action.action_id, execution_error)
@@ -978,7 +1052,11 @@ class AgentOrchestrator:
             # 3. Observation phase
             self._update_task_state(handle, AgentState.OBSERVING, "Observing browser state")
             try:
-                obs = await self.browser_executor.observe(session)
+                obs = await self._await_with_cancellation(
+                    handle,
+                    self.browser_executor.observe(session),
+                    "OBSERVE",
+                )
                 handle.current_observation = obs
                 if (
                     last_screenshot_url is None
@@ -1086,6 +1164,7 @@ class AgentOrchestrator:
             if handle.state_machine.is_terminal:
                 return self.get_task(task_id)
             handle.cancelled = True
+            handle.cancel_event.set()
             handle.approval_event.set()
             if handle.asyncio_task and not handle.asyncio_task.done():
                 handle.asyncio_task.cancel()
@@ -1134,9 +1213,10 @@ class AgentOrchestrator:
         if handle is not None:
             handle.kill_requested = True
             handle.cancelled = True
+            handle.cancel_event.set()
             handle.approval_event.set()
 
-            # Forcefully close browser session immediately
+            # Forcefully close browser session immediately to abort active Playwright calls
             if handle.browser_session is not None:
                 try:
                     await self.browser_session_manager.close_session(handle.browser_session.session_id)
@@ -1145,9 +1225,12 @@ class AgentOrchestrator:
                 finally:
                     handle.browser_session = None
 
-            # Cancel asyncio background task
+            # Allow cooperative cancellation via cancel_event instead of unsafe raw task.cancel()
             if handle.asyncio_task and not handle.asyncio_task.done():
-                handle.asyncio_task.cancel()
+                try:
+                    await asyncio.wait_for(asyncio.shield(handle.asyncio_task), timeout=2.0)
+                except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+                    pass
 
             if not handle.state_machine.is_terminal:
                 try:

@@ -17,7 +17,7 @@ Gemini ActionProposal → Action Schema Validation → PermissionEngine → Acti
 | Tier | Characteristics | Examples | Approval Override Policy |
 | :--- | :--- | :--- | :--- |
 | **ALLOWED** | Informational, non-mutating, read-only web browsing actions. | `NAVIGATE` to public HTTPS URLs, `OBSERVE`, `SCREENSHOT`, `WAIT` (bounded 500-15000ms), `FINISH`, clicking informative links/buttons. | Allowed immediately without intervention. |
-| **APPROVAL_REQUIRED** | Actions that interact with auth, personal data, or state changes. | Sign-in/login buttons, registration forms, file uploads (`input[type="file"]`), external messaging forms, account/security setting links. | Suspends execution in `WAITING_APPROVAL`. Requires explicit operator authorization via API. |
+| **APPROVAL_REQUIRED** | Actions that interact with auth, personal data, or state changes. | Sign-in/login buttons & auth links (permitted *only* with a matching SHA-256 hash-bound approval in both `PermissionEngine` and `ActionPolicy`), registration forms, file uploads (`input[type="file"]`), external messaging forms, account/security setting links. | Suspends execution in `WAITING_APPROVAL`. Unapproved login/auth clicks are rejected by both `PermissionEngine` and `ActionPolicy`. |
 | **BLOCKED** | High-risk, dangerous, financial, destructive, or unauthorized actions. | Financial checkout/payments ("buy now", "pay now", "credit card"), password entry (`input[type="password"]`), account deletion ("delete account"), CAPTCHA solvers, `javascript:` URLs, private IP/SSRF (`localhost`, `127.0.0.1`, `169.254.169.254`). | **STRICTLY BLOCKED**. Human approvals **CANNOT** override blocked actions under any circumstance. |
 
 ---
@@ -37,12 +37,12 @@ When an action is evaluated as `APPROVAL_REQUIRED`:
 ## 3. Dedicated Backend Kill Switch
 
 `POST /api/agent/tasks/{task_id}/kill` provides immediate, atomic termination:
-- **Instant Abort Flag**: Sets `handle.kill_requested = True` and `handle.cancelled = True`.
-- **Atomic Cancellation**: Instantly unblocks any pending approval wait loops and cancels the active asyncio background worker.
+- **Instant Abort Event**: Sets `handle.kill_requested = True`, `handle.cancelled = True`, signals `handle.cancel_event.set()`, and unblocks `handle.approval_event.set()`.
+- **Mid-Action Cancellation**: Active Playwright tool calls (`NAVIGATE`, `CLICK`, `WAIT`, `OBSERVE`, `SCREENSHOT`) are raced against `handle.cancel_event` via `asyncio.wait(..., return_when=asyncio.FIRST_COMPLETED)`. When triggered mid-flight, the active browser context/page is closed cleanly to abort the call without relying on unsafe raw `asyncio.Task.cancel()` that can orphan Chromium processes.
 - **Approval Revocation**: All pending approvals for the task are marked `cancelled` in SQLite with reason `"Task killed"`.
 - **Forceful Browser Teardown**: Immediately closes the Chromium browser context and terminates all active sessions.
 - **Audit Event Emission**: Records `TASK_KILLED` and `KILL_SWITCH_ACTIVATED` events in the immutable audit log.
-- **Race-Condition Protection**: Execution checks abort flags prior to action proposal, immediately before element click, during navigation, and after observation. No subsequent action can be dispatched on a killed task.
+- **Race-Condition Protection**: Execution checks abort flags and `cancel_event` prior to action proposal, during active browser calls, and after observation. No subsequent action can be dispatched on a killed task.
 
 ---
 

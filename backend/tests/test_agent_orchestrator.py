@@ -353,7 +353,11 @@ def test_action_policy_rejects_credential_interactions() -> None:
         ctx,
     )
     assert not dec1.allowed
-    assert "sensitive" in dec1.reason.lower() or "prohibited" in dec1.reason.lower()
+    assert (
+        "sensitive" in dec1.reason.lower()
+        or "prohibited" in dec1.reason.lower()
+        or "approval" in dec1.reason.lower()
+    )
 
     # Click Password input -> rejected
     dec2 = policy.evaluate(
